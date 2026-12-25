@@ -4,13 +4,13 @@ namespace ESolution\DataSources\Tests\Unit\Resources;
 
 use ESolution\DataSources\Models\FormBuilder;
 use ESolution\DataSources\Resources\FormBuilderResource;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class FormBuilderResourceTest extends TestCase
 {
-    public function test_it_transforms_summary_detail_and_schema_payloads(): void
+    public function test_it_transforms_list_detail_and_schema_payloads(): void
     {
-        $formBuilder = new FormBuilder([
+        $formBuilder = (new FormBuilder())->forceFill([
             'id' => 1,
             'code' => 'CUSTOMER_FORM',
             'name' => 'Customer Form',
@@ -22,23 +22,21 @@ class FormBuilderResourceTest extends TestCase
             ],
         ]);
 
-        $this->assertSame([
+        // List and detail endpoints share the full model payload (summary() was removed in d744dc9).
+        $detail = [
             'id' => 1,
             'code' => 'CUSTOMER_FORM',
             'name' => 'Customer Form',
             'enabled' => true,
-        ], FormBuilderResource::summary($formBuilder));
-
-        $this->assertSame([
-            'id' => 1,
-            'code' => 'CUSTOMER_FORM',
-            'name' => 'Customer Form',
             'schema' => [
                 'title' => 'Customer Form',
                 'layout' => ['columns' => 2],
                 'fields' => [],
             ],
-        ], FormBuilderResource::detail($formBuilder));
+        ];
+
+        $this->assertSame($detail, FormBuilderResource::detail($formBuilder));
+        $this->assertSame([$detail], FormBuilderResource::summaries([$formBuilder, 'not-a-model']));
 
         $this->assertSame([
             'title' => 'Customer Form',
@@ -46,5 +44,5 @@ class FormBuilderResourceTest extends TestCase
             'fields' => [],
         ], FormBuilderResource::schema($formBuilder));
     }
-}
 
+}

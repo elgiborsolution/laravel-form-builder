@@ -65,16 +65,26 @@ class DataSourceScopeTest extends TestCase
         $this->app->instance('db', $capsule->getDatabaseManager());
         $this->app->instance('log', new NullLogger());
         $this->app->instance('cache', new CacheRepository(new ArrayStore()));
-        $this->app->instance(\Illuminate\Contracts\Routing\ResponseFactory::class, new class {
-            public function json(mixed $data, int $status = 200): \Illuminate\Http\JsonResponse
-            {
-                return new \Illuminate\Http\JsonResponse($data, $status);
-            }
+        // The global response() helper requires a real ResponseFactory; json() needs no view/redirector.
+        $this->app->instance(\Illuminate\Contracts\Routing\ResponseFactory::class, new class extends \Illuminate\Routing\ResponseFactory {
+            public function __construct() {}
+        });
+        // CustomQueryService report()s hidden DB errors; swallow them in this bare container.
+        $this->app->instance(\Illuminate\Contracts\Debug\ExceptionHandler::class, new class implements \Illuminate\Contracts\Debug\ExceptionHandler {
+            public function report(\Throwable $e) {}
+            public function shouldReport(\Throwable $e) { return false; }
+            public function render($request, \Throwable $e) { throw $e; }
+            public function renderForConsole($output, \Throwable $e) {}
         });
         $validator = new Factory(new Translator(new ArrayLoader(), 'en'), $this->app);
         $validator->setPresenceVerifier(new DatabasePresenceVerifier($capsule->getDatabaseManager()));
         $this->app->instance('validator', $validator);
         Facade::clearResolvedInstances();
+        $this->app->instance('log', new \Psr\Log\NullLogger());
+        // Testbench tests leave a static page resolver bound to their own app.
+        \Illuminate\Pagination\Paginator::currentPageResolver(static fn () => 1);
+        \Illuminate\Pagination\Paginator::currentPathResolver(static fn () => "/");
+        \Illuminate\Pagination\Paginator::queryStringResolver(static fn () => []);
         Facade::setFacadeApplication($this->app);
         DB::setDefaultConnection('central');
         Request::macro('validate', function (array $rules): array {

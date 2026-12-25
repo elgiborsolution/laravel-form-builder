@@ -12,7 +12,7 @@ use ESolution\DataSources\Support\MiddlewareConnectionResolver;
 use ESolution\DataSources\Tests\Support\FakeRuntimeVariableRegistry;
 use Illuminate\Http\Request;
 use Illuminate\Pipeline\Pipeline;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class ApiControllerPrimitiveArrayPersistenceTest extends TestCase
 {
@@ -49,9 +49,8 @@ class ApiControllerPrimitiveArrayPersistenceTest extends TestCase
             ]
         );
 
-        $this->assertIsArray($result);
-        $this->assertCount(2, $result);
-        $this->assertSame(['id' => 1], $result[0]);
+        // RAW_VALUE mappings serialize any array to JSON for the column (see serializeDatabaseValue).
+        $this->assertSame('[{"id":1},{"id":2}]', $result);
     }
 
     private function makeController(): TestablePrimitiveArrayApiController

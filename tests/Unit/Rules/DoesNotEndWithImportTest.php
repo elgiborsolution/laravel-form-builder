@@ -3,7 +3,7 @@
 namespace ESolution\DataSources\Tests\Unit\Rules;
 
 use ESolution\DataSources\Rules\DoesNotEndWithImport;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class DoesNotEndWithImportTest extends TestCase
 {

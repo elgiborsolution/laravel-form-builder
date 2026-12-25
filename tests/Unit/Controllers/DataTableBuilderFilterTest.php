@@ -48,6 +48,7 @@ class DataTableBuilderFilterTest extends TestCase
         $validator->setPresenceVerifier(new DatabasePresenceVerifier($capsule->getDatabaseManager()));
         $app->instance('validator', $validator);
         Facade::clearResolvedInstances();
+        $app->instance('log', new \Psr\Log\NullLogger());
         Facade::setFacadeApplication($app);
         Request::macro('validate', function (array $rules): array {
             return app('validator')->make($this->all(), $rules)->validate();

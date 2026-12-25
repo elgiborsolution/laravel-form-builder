@@ -5,7 +5,7 @@ namespace ESolution\DataSources\Tests\Unit\Services;
 use ESolution\DataSources\Models\ImportTable;
 use ESolution\DataSources\Services\Import\ImportRecordProcessor;
 use Illuminate\Validation\Rules\Unique;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 use ReflectionClass;
 
 class ImportRecordProcessorUniqueRuleTest extends TestCase

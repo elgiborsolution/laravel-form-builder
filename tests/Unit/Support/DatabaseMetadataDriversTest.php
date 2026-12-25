@@ -5,7 +5,7 @@ namespace ESolution\DataSources\Tests\Unit\Support;
 use ESolution\DataSources\Database\Drivers\MySqlDatabaseDriver;
 use ESolution\DataSources\Database\Drivers\PostgresDatabaseDriver;
 use Illuminate\Database\ConnectionInterface;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class DatabaseMetadataDriversTest extends TestCase
 {

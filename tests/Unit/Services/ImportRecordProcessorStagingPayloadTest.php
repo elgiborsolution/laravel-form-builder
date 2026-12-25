@@ -9,7 +9,7 @@ use ESolution\DataSources\Services\Import\ImportRecordProcessor;
 use ESolution\DataSources\Services\Import\ImportTemplateReader;
 use ESolution\DataSources\Services\Runtime\DynamicVariableParser;
 use Illuminate\Container\Container;
-use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Translation\ArrayLoader;
@@ -23,10 +23,12 @@ class ImportRecordProcessorStagingPayloadTest extends TestCase
     {
         $container = new Container();
         $container->instance('validator', new ValidationFactory(new Translator(new ArrayLoader(), 'en'), $container));
+        $container->instance('log', new \Psr\Log\NullLogger());
         Facade::setFacadeApplication($container);
 
         $parent = new ImportTable([
             'master_name' => 'orders',
+            'table_name' => 'orders',
             'worksheet' => 'Orders',
             'primary_key' => 'id',
             'parent_match_column' => 'order_no',
@@ -37,6 +39,7 @@ class ImportRecordProcessorStagingPayloadTest extends TestCase
         ]);
         $child = new ImportTable([
             'worksheet' => 'Items',
+            'table_name' => 'order_items',
             'foreign_key' => 'online_order_id',
             'child_match_column' => 'order_no',
             'data_params' => [
@@ -62,9 +65,8 @@ class ImportRecordProcessorStagingPayloadTest extends TestCase
         $query->expects($this->never())->method('insertGetId');
         $query->expects($this->never())->method('update');
         $query->expects($this->never())->method('delete');
-        $connection = $this->getMockBuilder(ConnectionInterface::class)
-            ->addMethods(['getTablePrefix'])
-            ->getMock();
+        // Concrete Connection provides getTablePrefix(); addMethods() is gone in PHPUnit 12.
+        $connection = $this->createMock(Connection::class);
         $connection->method('getTablePrefix')->willReturn('');
         $connection->method('table')->willReturn($query);
 

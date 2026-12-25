@@ -7,6 +7,7 @@ use ESolution\DataSources\Models\ApiHook;
 use ESolution\DataSources\Support\DynamicApiConfigResolver;
 use ESolution\DataSources\Support\Concerns\AppliesSearchFilter;
 use ESolution\DataSources\Support\DatabaseConnection;
+use ESolution\DataSources\Support\HookGeneration;
 use ESolution\DataSources\Support\DatabaseMetadataProvider;
 use ESolution\DataSources\Support\DataSourceConnectionScope;
 use ESolution\DataSources\Rules\DoesNotEndWithImport;
@@ -122,8 +123,6 @@ class DataAPIBuilderController extends Controller
                 'message' => 'Invalid JSON structure',
             ], 422);
         }
-
-        \Log::info('Import payload', ['rows' => $rows]);
 
         $validator = Validator::make(['rows' => $rows], [
             'rows' => ['required', 'array'],
@@ -1840,6 +1839,7 @@ class DataAPIBuilderController extends Controller
      $eventClass = "App\\Events\\AfterRunnerApiBuiderEvent";
 
      if (!class_exists($eventClass)) {
+         HookGeneration::authorize();
          Artisan::call('make:event AfterRunnerApiBuiderEvent');
      } 
 
@@ -2060,6 +2060,7 @@ class DataAPIBuilderController extends Controller
      $eventClass = "App\\Events\\AfterRunnerApiBuiderEvent";
 
      if (!class_exists($eventClass)) {
+         HookGeneration::authorize();
          Artisan::call('make:event AfterRunnerApiBuiderEvent');
      } 
     $dataApiBuilder = ApiConfig::on(DatabaseConnection::configuredName())
@@ -2250,6 +2251,7 @@ class DataAPIBuilderController extends Controller
      $eventClass = "App\\Events\\AfterRunnerApiBuiderEvent";
 
      if (!class_exists($eventClass)) {
+         HookGeneration::authorize();
          Artisan::call('make:event AfterRunnerApiBuiderEvent');
      }
     $databaseScope = $this->resolveRequestDatabaseScope($request);
@@ -2659,6 +2661,7 @@ class DataAPIBuilderController extends Controller
                 return true;
             }
 
+            HookGeneration::authorize();
             File::ensureDirectoryExists(dirname($classPath));
 
             $content = <<<PHP
@@ -2807,6 +2810,7 @@ PHP;
             $listenerClass = "App\\Listeners\\{$listenerName}";
 
             if (! class_exists($listenerClass)) {
+                HookGeneration::authorize();
                 Artisan::call('make:listener '.$listenerName.' --event=AfterRunnerApiBuiderEvent');
             }
 

@@ -19,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
@@ -48,12 +49,24 @@ class DataQueryService
     {
         try {
             $this->cacheEnabled = ! $this->forceDisableCacheForDataSource;
+            $usesCustomQuery = (bool) $dataSource->use_custom_query && trim((string) $dataSource->custom_query) !== '';
+
+            // Re-check stored SQL at runtime (imports or old rows may predate the guard).
+            if ($usesCustomQuery && ! DataSource::validateQuery((string) $dataSource->custom_query)) {
+                return response()->json([
+                    'error' => 'This data source query is not allowed.',
+                    'message' => 'This data source query is not allowed.',
+                ], 422);
+            }
+
             $dataSource->loadMissing(['parameters', 'hooks']);
             $this->applyBeforeExecuteHooks($request, $dataSource);
 
+            $connectionName = $this->resolveExecutionConnectionName($request);
+
             $definition = [
                 'identifier' => $cacheKeyPrefix,
-                'connection_name' => $this->resolveExecutionConnectionName($request),
+                'connection_name' => $usesCustomQuery ? DatabaseConnection::queryConnectionName($connectionName) : $connectionName,
                 'parameters' => $dataSource->parameters->map(function ($param): array {
                     return [
                         'name' => $param->param_name,
@@ -141,13 +154,12 @@ class DataQueryService
 
             if (!empty($definition['custom_query'])) {
                 try {
+                    // Conditional blocks first (they insert no values), then ONE pass
+                    // over the template so substituted values are never re-scanned.
                     $definition['custom_query'] = $this->ensureStringQuery(
-                        $this->applyCustomParameterPlaceholders(
+                        $this->applyQueryPlaceholders(
                             $this->applyConditionalBlocks(
-                                $this->applyRouteParameterPlaceholders(
-                                    (string) $this->parseRuntimeValue($definition['custom_query']),
-                                    $request
-                                ),
+                                (string) $this->parseRuntimeValue($definition['custom_query']),
                                 $request
                             ),
                             $request,
@@ -181,6 +193,7 @@ class DataQueryService
                 return response()->json(['error' => 'Data source not found', 'message' => 'Data source not found'], 422);
             }
 
+            $startedAt = microtime(true);
             $softDeleteClause = $this->resolveSoftDeleteClause($definition);
 
             [$queryCount, $query] = $this->buildBaseQueries($definition);
@@ -190,19 +203,6 @@ class DataQueryService
                 $query .= $softDeleteClause;
             }
 
-            Log::debug('DataSource query build', [
-                'identifier' => $definition['identifier'] ?? null,
-                'dataSourceCode' => $request->attributes->get('datasources.data_source_code'),
-                'routePattern' => $request->attributes->get('datasources.route_pattern'),
-                'detectedParameters' => $request->attributes->get('datasources.detected_parameters', []),
-                'original_sql_count' => $queryCount,
-                'original_sql' => $query,
-                'route_params' => $request->route() ? $request->route()->parameters() : [],
-                'request_params' => $request->all(),
-                'request_all' => $request->all(),
-                'detected_placeholders' => $this->extractCustomParameterNames($query),
-                'bindings' => [],
-            ]);
 
             $appliedFilters = [];
 
@@ -252,7 +252,7 @@ class DataQueryService
             $query . '|' . $queryCount . '|' . json_encode($appliedFilters) . '|' . ($request->page ?? '0') . '|' . ($request->per_page ?? '0')
             ));
 
-            if (!empty($request->isDebug) && $request->isDebug) {
+            if ($this->debugAllowed($request)) {
                 $result = $this->runQueryDirectly($queryCount, $query, $request, $definition);
             } elseif (! $this->cacheEnabled) {
                 $result = $this->runQueryDirectly($queryCount, $query, $request, $definition);
@@ -268,14 +268,11 @@ class DataQueryService
 
             $result = $this->normalizeResultJsonColumns($result, $definition);
 
-            Log::debug('DataSource query final', [
+            // Ids and timing only: SQL, bindings and request data may hold personal data.
+            Log::debug('DataSource query executed', [
                 'identifier' => $definition['identifier'] ?? null,
                 'dataSourceCode' => $request->attributes->get('datasources.data_source_code'),
-                'routePattern' => $request->attributes->get('datasources.route_pattern'),
-                'detectedParameters' => $request->attributes->get('datasources.detected_parameters', []),
-                'final_sql_count' => $queryCount,
-                'final_sql' => $query,
-                'bindings' => [],
+                'duration_ms' => (int) round((microtime(true) - $startedAt) * 1000),
             ]);
 
             $responsePayload = $this->buildResponsePayload(
@@ -527,36 +524,9 @@ class DataQueryService
      */
     protected function applyRouteParameterPlaceholders(string $query, Request $request): string
     {
-        $pattern = '/\{([a-zA-Z0-9_]+)\}/';
-
-        if (preg_match($pattern, $query) !== 1) {
-            return $query;
-        }
-
         return preg_replace_callback(
-            $pattern,
-            function (array $matches) use ($request): string {
-                $key = $matches[1];
-                $value = $request->input($key);
-
-                if ($value === null || $value === '') {
-                    $value = $request->route($key);
-                }
-
-                if ($value === null || $value === '') {
-                    throw new \InvalidArgumentException("Missing route parameter: {$key}");
-                }
-
-                Log::debug('DataSource route placeholder resolved', [
-                    'field' => $key,
-                    'value' => $value,
-                    'source' => $request->input($key) !== null && $request->input($key) !== ''
-                        ? 'request_input'
-                        : 'route_parameter',
-                ]);
-
-                return $this->quoteSqlValue($value);
-            },
+            '/\{([a-zA-Z0-9_]+)\}/',
+            fn (array $matches): string => $this->resolveRoutePlaceholder($matches[1], $request),
             $query
         ) ?? $query;
     }
@@ -571,53 +541,91 @@ class DataQueryService
      */
     protected function applyCustomParameterPlaceholders(string $query, Request $request, array $customParameters): string
     {
+        $definitions = $this->assertCustomParametersDefined($query, $customParameters);
+
+        return preg_replace_callback(
+            '/(?<!:):([A-Za-z_][A-Za-z0-9_]*)\b/',
+            fn (array $matches): string => $this->resolveCustomPlaceholder($matches[1], $request, $definitions),
+            $query
+        ) ?? $query;
+    }
+
+    /**
+     * Replace {route} and :custom placeholders in a single pass over the
+     * template, so a substituted value is never scanned for placeholders again.
+     *
+     * @param array<int, mixed> $customParameters
+     */
+    protected function applyQueryPlaceholders(string $query, Request $request, array $customParameters): string
+    {
+        $definitions = $this->assertCustomParametersDefined($query, $customParameters);
+
+        return preg_replace_callback(
+            '/\{([a-zA-Z0-9_]+)\}|(?<!:):([A-Za-z_][A-Za-z0-9_]*)\b/',
+            fn (array $matches): string => isset($matches[2]) && $matches[2] !== ''
+                ? $this->resolveCustomPlaceholder($matches[2], $request, $definitions)
+                : $this->resolveRoutePlaceholder($matches[1], $request),
+            $query
+        ) ?? $query;
+    }
+
+    /**
+     * @param array<int, mixed> $customParameters
+     * @return array<string, array<string, mixed>>
+     */
+    protected function assertCustomParametersDefined(string $query, array $customParameters): array
+    {
         $definitions = $this->normalizeCustomParameters($customParameters);
-        $usedParameters = $this->extractCustomParameterNames($query);
 
-        Log::debug('DataSource custom placeholder scan', [
-            'query' => $query,
-            'detected_placeholders' => $usedParameters,
-            'custom_parameters' => array_keys($definitions),
-        ]);
-
-        foreach ($usedParameters as $name) {
+        foreach ($this->extractCustomParameterNames($query) as $name) {
             if (! array_key_exists($name, $definitions)) {
                 throw new \InvalidArgumentException("Custom parameter \"{$name}\" is not defined.");
             }
         }
 
-        return preg_replace_callback(
-            '/(?<!:):([A-Za-z_][A-Za-z0-9_]*)\b/',
-            function (array $matches) use ($request, $definitions): string {
-                $name = $matches[1];
-                $definition = $definitions[$name] ?? null;
+        return $definitions;
+    }
 
-                if (! is_array($definition)) {
-                    throw new \InvalidArgumentException("Custom parameter \"{$name}\" is not defined.");
-                }
+    protected function resolveRoutePlaceholder(string $key, Request $request): string
+    {
+        $value = $request->input($key);
 
-                $value = $this->resolveRequestValue($request, $name);
+        if ($value === null || $value === '') {
+            $value = $request->route($key);
+        }
 
-                if (($value === null || $value === '') && array_key_exists('default', $definition)) {
-                    $value = $definition['default'];
-                }
+        if ($value === null || $value === '') {
+            throw new \InvalidArgumentException("Missing route parameter: {$key}");
+        }
 
-                if (($value === null || $value === '') && ! empty($definition['required'])) {
-                    throw new \InvalidArgumentException("Custom parameter \"{$name}\" is required.");
-                }
+        return $this->quoteSqlValue($value);
+    }
 
-                $value = $this->parseRuntimeValue($value);
-                $value = $this->formatCustomParameterValue($definition['type'] ?? 'string', $value);
+    /**
+     * @param array<string, array<string, mixed>> $definitions
+     */
+    protected function resolveCustomPlaceholder(string $name, Request $request, array $definitions): string
+    {
+        $definition = $definitions[$name] ?? null;
 
-                Log::debug('DataSource custom placeholder resolved', [
-                    'field' => $name,
-                    'value' => $value,
-                ]);
+        if (! is_array($definition)) {
+            throw new \InvalidArgumentException("Custom parameter \"{$name}\" is not defined.");
+        }
 
-                return $this->quoteSqlValue($value);
-            },
-            $query
-        ) ?? $query;
+        $value = $this->resolveRequestValue($request, $name);
+
+        if (($value === null || $value === '') && array_key_exists('default', $definition)) {
+            $value = $definition['default'];
+        }
+
+        if (($value === null || $value === '') && ! empty($definition['required'])) {
+            throw new \InvalidArgumentException("Custom parameter \"{$name}\" is required.");
+        }
+
+        $value = $this->parseRuntimeValue($value);
+        $value = $this->formatCustomParameterValue($definition['type'] ?? 'string', $value);
+
+        return $this->quoteSqlValue($value);
     }
 
     /**
@@ -901,7 +909,7 @@ class DataQueryService
                 $dataResult = ['data' => $data];
             }
 
-            if (!empty($request->isDebug) && $request->isDebug) {
+            if ($this->debugAllowed($request)) {
                 $driver = $this->databaseDriverResolver->resolve($this->executionConnectionName);
                 $explainQuery = $this->ensureStringQuery($driver->compileExplainQuery($query));
                 $dataExplain = $connection->select($explainQuery);
@@ -923,8 +931,31 @@ class DataQueryService
         } catch (\InvalidArgumentException $e) {
             throw $e;
         } catch (\Exception $e) {
-            return ['error' => $e->getMessage()];
+            // Database errors can reveal schema/SQL; log them, return a generic message.
+            Log::error('Data source query failed.', ['exception' => $e]);
+
+            return ['error' => config('app.debug') ? $e->getMessage() : 'The data source query could not be executed.'];
         }
+    }
+
+    /**
+     * EXPLAIN/SQL output (isDebug=1) only with app.debug and the debug permission.
+     */
+    protected function debugAllowed(Request $request): bool
+    {
+        if (! filter_var($request->input('isDebug', false), FILTER_VALIDATE_BOOLEAN) || ! config('app.debug')) {
+            return false;
+        }
+
+        $ability = config('datasources.permissions.data_sources_debug');
+
+        if (! is_string($ability) || $ability === '') {
+            return true;
+        }
+
+        $user = $request->user();
+
+        return $user !== null && Gate::forUser($user)->allows($ability);
     }
 
     /**
@@ -1304,11 +1335,11 @@ class DataQueryService
                 throw new \RuntimeException("Before execute hook class not found: {$hookClass}");
             }
 
-            $instance = app($hookClass);
-
-            if (! $instance instanceof DataSourceBeforeExecuteHookInterface) {
+            if (! is_subclass_of($hookClass, DataSourceBeforeExecuteHookInterface::class)) {
                 throw new \RuntimeException("Before execute hook must implement " . DataSourceBeforeExecuteHookInterface::class);
             }
+
+            $instance = app($hookClass);
 
             $instance->handle($payload, $dataSource, $request);
         }
@@ -1340,11 +1371,11 @@ class DataQueryService
                 throw new \RuntimeException("After execute hook class not found: {$hookClass}");
             }
 
-            $instance = app($hookClass);
-
-            if (! $instance instanceof AfterExecuteHookInterface) {
+            if (! is_subclass_of($hookClass, AfterExecuteHookInterface::class)) {
                 throw new \RuntimeException("After execute hook must implement " . AfterExecuteHookInterface::class);
             }
+
+            $instance = app($hookClass);
 
             $data = $instance->handle($request, $dataSource, $data);
         }

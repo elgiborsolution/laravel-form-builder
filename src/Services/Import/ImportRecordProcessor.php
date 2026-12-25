@@ -1829,7 +1829,8 @@ class ImportRecordProcessor
     protected function applyBeforeExecuteHook(ImportConfig $config, array &$data, Request $request): void
     {
         $hook = trim((string) ($config->before_execute_hook ?? ''));
-        if ($hook === '' || ! class_exists($hook)) {
+        // Inspect the class name before the container instantiates it.
+        if ($hook === '' || ! class_exists($hook) || ! method_exists($hook, 'handle')) {
             return;
         }
 
@@ -1896,6 +1897,10 @@ class ImportRecordProcessor
             return;
         }
 
+        if (! is_subclass_of($hook, ImportBeforeExecuteHookInterface::class)) {
+            throw new \LogicException('Import before hook must implement ' . ImportBeforeExecuteHookInterface::class . '.');
+        }
+
         $instance = app($hook);
         if ($instance instanceof ImportBeforeExecuteHookInterface) {
             $instance->handle($data, $config, $request);
@@ -1957,7 +1962,7 @@ class ImportRecordProcessor
 
     protected function applyAfterHook(string $hook, ImportConfig $config, Request $request, array $data): array
     {
-        if ($hook === '' || ! class_exists($hook)) {
+        if ($hook === '' || ! class_exists($hook) || ! method_exists($hook, 'handle')) {
             return $data;
         }
 

@@ -3,7 +3,7 @@
 namespace ESolution\DataSources\Tests\Unit\Models;
 
 use ESolution\DataSources\Models\DataSource;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class DataSourceValidateQueryTest extends TestCase
 {
@@ -22,5 +22,27 @@ SQL;
     public function test_it_rejects_non_select_queries(): void
     {
         $this->assertFalse(DataSource::validateQuery('UPDATE products SET name = "x"'));
+    }
+
+    public function test_it_rejects_multiple_statements_and_denied_keywords(): void
+    {
+        foreach ([
+            'select 1; drop table users',
+            "select load_file('/etc/passwd')",
+            'select * from users into outfile "/tmp/u"',
+            'select * from users INTO/**/DUMPFILE "/tmp/u"',
+            "select pg_read_file('/etc/passwd')",
+            'select pg_sleep(5)',
+            'select benchmark(1000000, md5(1))',
+            "select * from dblink('x', 'select 1') as t(a int)",
+            'select * from users for update',
+        ] as $query) {
+            $this->assertFalse(DataSource::validateQuery($query), $query);
+        }
+    }
+
+    public function test_it_allows_a_trailing_semicolon(): void
+    {
+        $this->assertTrue(DataSource::validateQuery('select id from products;'));
     }
 }

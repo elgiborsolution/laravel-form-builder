@@ -18,6 +18,7 @@ use ESolution\DataSources\Runtime\RuntimeVariableRegistryResolver;
 use ESolution\DataSources\Services\AfterHitApiDispatcher;
 use ESolution\DataSources\Support\DatabaseDriverResolver;
 use ESolution\DataSources\Support\DatabaseMetadataProvider;
+use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Stancl\Tenancy\Middleware\InitializeTenancyByRequestData;
@@ -79,9 +80,10 @@ class DataSourcesServiceProvider extends ServiceProvider
 
     protected function registerManagementRoutes(): void
     {
+        // Auth runs first; the tenant switch then goes through the scope check.
         $middleware = array_values(array_filter(array_merge(
-            [ForceDatabaseConnection::class],
-            config('datasources.routes.management.middleware', ['api'])
+            config('datasources.routes.management.middleware', ['api', 'auth:api']),
+            [ForceDatabaseConnection::class]
         )));
 
         Route::middleware($middleware)
@@ -89,13 +91,19 @@ class DataSourcesServiceProvider extends ServiceProvider
             ->as(config('datasources.routes.name', 'datasources.'))
             ->group(function (): void {
                 Route::get('data-source/tables', [DataSourceController::class, 'listTables'])
+                    ->middleware($this->can('data_sources_view'))
                     ->name('management.data-source.tables');
                 Route::get('data-source/tables/{table}/columns', [DataSourceController::class, 'listColumns'])
+                    ->middleware($this->can('data_sources_view'))
                     ->name('management.data-source.columns');
                 Route::post('data-source/query/validate', [DataSourceController::class, 'validateQuery'])
+                    ->middleware($this->can('data_sources_run'))
                     ->name('management.data-source.query.validate');
                 Route::post('data-source/query/columns', [DataSourceController::class, 'extractQueryColumns'])
+                    ->middleware($this->can('data_sources_run'))
                     ->name('management.data-source.query.columns');
+                // Runtime execution of a saved data source: authenticated users
+                // plus the data source's own middlewares (no builder permission).
                 Route::get('data-source/{id}/query', [DataSourceController::class, 'executeQuery'])
                     ->name('management.data-source.query');
                 Route::get('data-source/{id}/{routePath}', [DataSourceController::class, 'executeQuery'])
@@ -104,85 +112,124 @@ class DataSourcesServiceProvider extends ServiceProvider
                 Route::get('data-source/{id}', [DataSourceController::class, 'executeQuery'])
                     ->name('management.data-source.api');
                 Route::post('data-source/export', [DataSourceController::class, 'export'])
+                    ->middleware($this->can('data_sources_view'))
                     ->name('management.data-source.export');
                 Route::post('data-source/import', [DataSourceController::class, 'import'])
+                    ->middleware($this->can('data_sources_create'))
                     ->name('management.data-source.import');
                 Route::post('data-api-builder/export', [DataAPIBuilderController::class, 'export'])
+                    ->middleware($this->can('apis_view'))
                     ->name('management.data-api-builder.export');
                 Route::post('data-api-builder/import', [DataAPIBuilderController::class, 'import'])
+                    ->middleware($this->can('apis_create'))
                     ->name('management.data-api-builder.import');
                 Route::post('data-api-builder/bundle-crud', [DataAPIBuilderController::class, 'bundleCrud'])
+                    ->middleware($this->can('apis_create'))
                     ->name('management.data-api-builder.bundle-crud');
                 Route::get('data-api-builder/defaults', [DataAPIBuilderController::class, 'defaults'])
+                    ->middleware($this->can('apis_view'))
                     ->name('management.data-api-builder.defaults');
                 Route::get('import-builder/defaults', [ImportBuilderController::class, 'defaults'])
+                    ->middleware($this->can('imports_view'))
                     ->name('management.import-builder.defaults');
                 Route::post('import-builder/preview', [ImportBuilderController::class, 'preview'])
+                    ->middleware($this->can('imports_create'))
                     ->name('management.import-builder.preview');
                 Route::get('upload-builder/defaults', [UploadBuilderController::class, 'defaults'])
+                    ->middleware($this->can('uploads_view'))
                     ->name('management.upload-builder.defaults');
                 Route::post('upload-builder/export', [UploadBuilderController::class, 'export'])
+                    ->middleware($this->can('uploads_view'))
                     ->name('management.upload-builder.export');
                 Route::post('upload-builder/import', [UploadBuilderController::class, 'import'])
+                    ->middleware($this->can('uploads_create'))
                     ->name('management.upload-builder.import');
                 Route::patch('upload-builder/{id}/status', [UploadBuilderController::class, 'updateStatus'])
                     ->whereNumber('id')
+                    ->middleware($this->can('uploads_edit'))
                     ->name('management.upload-builder.status');
                 Route::get('runtime-variables', [RuntimeVariableController::class, 'index'])
+                    ->middleware($this->can('data_sources_view'))
                     ->name('management.runtime-variables.index');
                 Route::prefix('form-builder')
                     ->as('management.form-builder.')
                     ->group(function (): void {
-                        Route::get('/', [FormBuilderController::class, 'index'])->name('index');
-                        Route::post('/', [FormBuilderController::class, 'store'])->name('store');
+                        Route::get('/', [FormBuilderController::class, 'index'])
+                            ->middleware($this->can('forms_view'))->name('index');
+                        Route::post('/', [FormBuilderController::class, 'store'])
+                            ->middleware($this->can('forms_create'))->name('store');
                         Route::post('export', [FormBuilderController::class, 'export'])
-                            ->name('export');
+                            ->middleware($this->can('forms_view'))->name('export');
                         Route::get('export-all', [FormBuilderController::class, 'exportAll'])
-                            ->name('export-all');
+                            ->middleware($this->can('forms_view'))->name('export-all');
                         Route::post('import', [FormBuilderController::class, 'import'])
-                            ->name('import');
+                            ->middleware($this->can('forms_create'))->name('import');
                         Route::get('docs', [FormBuilderController::class, 'docs'])
-                            ->name('docs');
+                            ->middleware($this->can('forms_view'))->name('docs');
                         Route::get('postman', [FormBuilderController::class, 'postman'])
-                            ->name('postman');
+                            ->middleware($this->can('forms_view'))->name('postman');
                         Route::get('id/{id}', [FormBuilderController::class, 'showById'])
                             ->whereNumber('id')
-                            ->name('show-by-id');
+                            ->middleware($this->can('forms_view'))->name('show-by-id');
                         Route::get('{code}', [FormBuilderController::class, 'showByCode'])
                             ->where('code', '[A-Za-z0-9._-]+')
-                            ->name('show-by-code');
+                            ->middleware($this->can('forms_view'))->name('show-by-code');
                         Route::put('{id}', [FormBuilderController::class, 'update'])
                             ->whereNumber('id')
-                            ->name('update');
+                            ->middleware($this->can('forms_edit'))->name('update');
                         Route::patch('{id}/status', [FormBuilderController::class, 'updateStatus'])
                             ->whereNumber('id')
-                            ->name('status');
+                            ->middleware($this->can('forms_edit'))->name('status');
                         Route::delete('{id}', [FormBuilderController::class, 'destroy'])
                             ->whereNumber('id')
-                            ->name('destroy');
+                            ->middleware($this->can('forms_delete'))->name('destroy');
                     });
 
-                Route::apiResource('data-source', DataSourceController::class)
-                    ->names($this->resourceRouteNames('management.data-source'));
-                Route::apiResource('data-picker', DataPickerController::class)
-                    ->names($this->resourceRouteNames('management.data-picker'));
+                $this->resource('data-source', DataSourceController::class, 'management.data-source', 'data_sources');
+                $this->resource('data-picker', DataPickerController::class, 'management.data-picker', 'pickers');
                 Route::post('table-builder/custom-api/test', [DataTableBuilderController::class, 'testCustomApi'])
+                    ->middleware($this->can('tables_run'))
                     ->name('management.table-builder.custom-api.test');
                 Route::post('table-builder/custom-api/execute', [DataTableBuilderController::class, 'executeCustomApi'])
+                    ->middleware($this->can('tables_run'))
                     ->name('management.table-builder.custom-api.execute');
                 Route::post('table-builder/export', [DataTableBuilderController::class, 'export'])
+                    ->middleware($this->can('tables_view'))
                     ->name('management.table-builder.export');
                 Route::post('table-builder/import', [DataTableBuilderController::class, 'import'])
+                    ->middleware($this->can('tables_create'))
                     ->name('management.table-builder.import');
-                Route::apiResource('table-builder', DataTableBuilderController::class)
-                    ->names($this->resourceRouteNames('management.table-builder'));
-                Route::apiResource('api-config', DataAPIBuilderController::class)
-                    ->names($this->resourceRouteNames('management.api-config'));
-                Route::apiResource('import-builder', ImportBuilderController::class)
-                    ->names($this->resourceRouteNames('management.import-builder'));
-                Route::apiResource('upload-builder', UploadBuilderController::class)
-                    ->names($this->resourceRouteNames('management.upload-builder'));
+                $this->resource('table-builder', DataTableBuilderController::class, 'management.table-builder', 'tables');
+                $this->resource('api-config', DataAPIBuilderController::class, 'management.api-config', 'apis');
+                $this->resource('import-builder', ImportBuilderController::class, 'management.import-builder', 'imports');
+                $this->resource('upload-builder', UploadBuilderController::class, 'management.upload-builder', 'uploads');
             });
+    }
+
+    /**
+     * Register an apiResource whose actions require `<permissionPrefix>_view|create|edit|delete`.
+     */
+    protected function resource(string $uri, string $controller, string $namePrefix, string $permissionPrefix): void
+    {
+        $registration = Route::apiResource($uri, $controller)->names($this->resourceRouteNames($namePrefix));
+
+        foreach (['index' => 'view', 'show' => 'view', 'store' => 'create', 'update' => 'edit', 'destroy' => 'delete'] as $method => $action) {
+            if ($can = $this->can($permissionPrefix . '_' . $action)) {
+                $registration->middlewareFor($method, $can);
+            }
+        }
+    }
+
+    /**
+     * Route middleware enforcing a configured ability (empty when the key is null).
+     *
+     * @return array<int, string>
+     */
+    protected function can(string $key): array
+    {
+        $ability = config('datasources.permissions.' . $key);
+
+        return is_string($ability) && $ability !== '' ? [Authorize::class . ':' . $ability] : [];
     }
 
     protected function registerTenantRoutes(): void
@@ -201,7 +248,7 @@ class DataSourcesServiceProvider extends ServiceProvider
         }
 
         $middleware = array_values(array_filter(array_merge(
-            config('datasources.routes.tenant.middleware', ['api']),
+            config('datasources.routes.tenant.middleware', ['api', 'auth:api']),
             [$middlewareClass]
         )));
 
@@ -210,12 +257,16 @@ class DataSourcesServiceProvider extends ServiceProvider
             ->as(config('datasources.routes.name', 'datasources.') . 'tenant.')
             ->group(function (): void {
                 Route::get('data-source-tenant/tables', [DataSourceController::class, 'listTables'])
+                    ->middleware($this->can('data_sources_view'))
                     ->name('data-source-tenant.tables');
                 Route::get('data-source-tenant/tables/{table}/columns', [DataSourceController::class, 'listColumns'])
+                    ->middleware($this->can('data_sources_view'))
                     ->name('data-source-tenant.columns');
                 Route::post('data-source-tenant/query/validate', [DataSourceController::class, 'validateQuery'])
+                    ->middleware($this->can('data_sources_run'))
                     ->name('data-source-tenant.query.validate');
                 Route::post('data-source-tenant/query/columns', [DataSourceController::class, 'extractQueryColumns'])
+                    ->middleware($this->can('data_sources_run'))
                     ->name('data-source-tenant.query.columns');
                 Route::get('data-source-tenant/{id}/query', [DataSourceController::class, 'executeQuery'])
                     ->name('data-source-tenant.query');
@@ -224,8 +275,7 @@ class DataSourcesServiceProvider extends ServiceProvider
                     ->name('data-source-tenant.route');
                 Route::get('data-source-tenant/{id}', [DataSourceController::class, 'executeQuery'])
                     ->name('data-source-tenant.api');
-                Route::apiResource('data-source-tenant', DataSourceController::class)
-                    ->names($this->resourceRouteNames('data-source-tenant'));
+                $this->resource('data-source-tenant', DataSourceController::class, 'data-source-tenant', 'data_sources');
             });
     }
 
@@ -234,7 +284,10 @@ class DataSourcesServiceProvider extends ServiceProvider
         Route::prefix($this->buildPrefix(config('datasources.routes.dynamic.prefix')))
             ->as(config('datasources.routes.name', 'datasources.') . 'dynamic.')
             ->group(function (): void {
-                Route::middleware([ForceDatabaseConnection::class])
+                Route::middleware(array_values(array_filter(array_merge(
+                    config('datasources.routes.dynamic.middleware', ['api', 'auth:api']),
+                    [ForceDatabaseConnection::class]
+                ))))
                     ->group(function (): void {
                         // Keep Import Builder routes ahead of the generic API
                         // dispatcher below. The fixed /import suffix makes a

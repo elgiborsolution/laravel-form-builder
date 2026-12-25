@@ -3,7 +3,7 @@
 namespace ESolution\DataSources\Tests\Unit\Runtime;
 
 use ESolution\DataSources\Runtime\DefaultRuntimeVariableRegistry;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class DefaultRuntimeVariableRegistryTest extends TestCase
 {
@@ -12,7 +12,7 @@ class DefaultRuntimeVariableRegistryTest extends TestCase
         $registry = new DefaultRuntimeVariableRegistry();
 
         $this->assertTrue($registry->has('auth.id'));
-        $this->assertTrue($registry->has('auth.role.name'));
+        $this->assertTrue($registry->has('uuid.random'));
         $this->assertTrue($registry->has('request.ip'));
         $this->assertTrue($registry->has('date.now'));
         $this->assertTrue($registry->has('app.env'));

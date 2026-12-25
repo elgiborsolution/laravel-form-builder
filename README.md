@@ -17,6 +17,9 @@ https://github.com/elgiborsolution/laravel-form-builder.git
 - [Features](#features)
 - [Installation](#installation)
 - [Quick Start](#quick-start)
+- [Security](#security)
+- [Permissions](#permissions)
+- [Upgrading](#upgrading)
 - [Documentation](#documentation)
 - [Architecture](#architecture)
 - [Support](#support)
@@ -43,6 +46,9 @@ https://github.com/elgiborsolution/laravel-form-builder.git
 - Package Builder `database_scope` filtering and access validation
 
 ## Installation
+
+Requires PHP 8.2+ and Laravel 12 or 13. Read [Security](#security) and grant the
+[permissions](#permissions) before exposing the builder.
 
 ### 1. Require the package
 
@@ -106,13 +112,129 @@ config('datasources.database_connection')
 2. Create an API config if you need a public dynamic endpoint.
 3. Use the form builder to define fields and bind select options.
 4. Call the generated endpoint from your frontend or server-to-server integration.
-5. Use `X-Tenant` to switch Package Builder scope automatically between `central` and `tenant` records.
+5. Use `X-Tenant` to switch Package Builder scope between `central` and `tenant` records (the authenticated user must be allowed to access that tenant, see [Security](#security)).
 
 Example runtime request:
 
 ```http
 GET /api/data-source/users-list/query?page=1&per_page=10
 ```
+
+## Security
+
+Requirements: PHP 8.2+, Laravel 12 or 13. `stancl/tenancy` is optional (only needed for `X-Tenant` / tenant scope).
+
+- **Authentication by default.** Management (builder) routes use `['api', 'auth:api']`
+  (`datasources.routes.management.middleware`). Generated runtime APIs (API Builder,
+  Upload Builder, Import Builder and data source URLs) use `['api', 'auth:api']` plus
+  each config's own `middlewares` (`datasources.routes.dynamic.middleware`). Set the
+  dynamic list to `['api']` only if you intentionally publish public APIs, and then add
+  auth per config.
+- **Permissions.** Every management route also requires an ability (table below), checked
+  with Laravel's `Authorize` (`can`) middleware.
+- **Raw SQL data sources** are an admin feature (`FormBuilder.DataSources.Create/Edit/Run`).
+  Queries must be a single `SELECT`; `;` (multiple statements) and a deny-list of
+  keywords/functions (`INTO`, `OUTFILE`, `DUMPFILE`, `LOAD_FILE`, `pg_read_file`, `pg_sleep`,
+  `SLEEP`, `BENCHMARK`, `COPY`, `dblink`, `FOR UPDATE`, ...) are rejected on save, on
+  validate/preview and again at runtime. Set `LARAVEL_FORM_BUILDER_QUERY_CONNECTION` to a
+  connection whose DB user only has `SELECT` grants; custom SQL runs there (central scope;
+  tenant-scope requests keep the tenant connection). Database error text is logged and
+  replaced by a generic message unless `app.debug` is on.
+- **Placeholders** (`{route}` and `:custom`) are substituted in one pass over the stored SQL,
+  values quoted by the connection, so a value can never introduce another placeholder.
+  `{{ runtime.variables }}` are inlined as-is: only reference trusted, server-side values.
+- **`isDebug=1`** (SQL + EXPLAIN, cache bypass) is honored only when `app.debug` is true
+  **and** the user has `FormBuilder.DataSources.Debug`.
+- **`X-Tenant`** never initializes tenancy directly: the switch goes through
+  `DataSourceConnectionScope`, which requires an authenticated user, honors a
+  `datasources.select-tenant` gate (or a tenant policy `view`), and ends tenancy after the request.
+- **Uploads** are validated against the config's `allowed_extensions`, or the default
+  allow-list `datasources.upload_storage.default_allowed_extensions` (images, pdf, office,
+  csv/txt). Files are stored under a random name with the extension detected from the
+  MIME type, never the client file name.
+- **Record ownership.** Generated update/delete/restore endpoints act on the id in the URL.
+  Enforce ownership in a before-execute hook: the resolved id is available as
+  `$request->attributes->get('datasources.record_id')`; throw `ApiHookException(403, ...)` to deny.
+- **Hook classes** must implement the package hook interface; the class name is checked
+  before the container instantiates it. Writing hook/listener PHP files from the builder
+  (and the related `artisan make:*` calls) is disabled in production
+  (`LARAVEL_FORM_BUILDER_ALLOW_HOOK_GENERATION`) and requires `FormBuilder.Hooks.Create`.
+- Runtime query logs contain ids and timings only, never SQL values or request bodies.
+
+## Permissions
+
+Ability names live in `config/datasources.php` under `permissions` (rename freely; set a key
+to `null` to skip that check). With `elgibor-solution/laravel-authentication` v2 they resolve
+through role permissions automatically; otherwise define Gates.
+
+```bash
+php artisan authentication:sync-permissions \
+  FormBuilder.DataSources.View FormBuilder.DataSources.Create FormBuilder.DataSources.Edit \
+  FormBuilder.DataSources.Delete FormBuilder.DataSources.Run FormBuilder.DataSources.Debug \
+  FormBuilder.Apis.View FormBuilder.Apis.Create FormBuilder.Apis.Edit FormBuilder.Apis.Delete \
+  FormBuilder.Forms.View FormBuilder.Forms.Create FormBuilder.Forms.Edit FormBuilder.Forms.Delete \
+  FormBuilder.Imports.View FormBuilder.Imports.Create FormBuilder.Imports.Edit FormBuilder.Imports.Delete \
+  FormBuilder.Uploads.View FormBuilder.Uploads.Create FormBuilder.Uploads.Edit FormBuilder.Uploads.Delete \
+  FormBuilder.Tables.View FormBuilder.Tables.Create FormBuilder.Tables.Edit FormBuilder.Tables.Delete \
+  FormBuilder.Tables.Run FormBuilder.DataPickers.View FormBuilder.DataPickers.Create \
+  FormBuilder.DataPickers.Edit FormBuilder.DataPickers.Delete FormBuilder.Hooks.Create
+```
+
+| Permission | Routes (prefix `api/`) | Allows |
+|---|---|---|
+| `FormBuilder.DataSources.View` | `GET data-source`, `GET data-source/{id}` (show), `GET data-source/tables`, `GET data-source/tables/{table}/columns`, `POST data-source/export`, `GET runtime-variables` (+ `data-source-tenant/*` equivalents) | List data sources, inspect schema, export |
+| `FormBuilder.DataSources.Create` | `POST data-source`, `POST data-source/import` | Create/import data sources (incl. raw SQL) |
+| `FormBuilder.DataSources.Edit` | `PUT/PATCH data-source/{id}` | Edit data sources |
+| `FormBuilder.DataSources.Delete` | `DELETE data-source/{id}` | Delete data sources |
+| `FormBuilder.DataSources.Run` | `POST data-source/query/validate`, `POST data-source/query/columns` | Run/preview ad-hoc SQL |
+| `FormBuilder.DataSources.Debug` | `?isDebug=1` on data source/API runtime (with `app.debug`) | See final SQL + EXPLAIN |
+| `FormBuilder.Apis.View` | `GET api-config`, `GET api-config/{id}`, `GET data-api-builder/defaults`, `POST data-api-builder/export` | View API configs |
+| `FormBuilder.Apis.Create` | `POST api-config`, `POST data-api-builder/import`, `POST data-api-builder/bundle-crud` | Create/import APIs |
+| `FormBuilder.Apis.Edit` / `.Delete` | `PUT/PATCH api-config/{id}` / `DELETE api-config/{id}` | Edit / delete APIs |
+| `FormBuilder.Forms.View` | `GET form-builder`, `GET form-builder/{code}`, `GET form-builder/id/{id}`, `POST form-builder/export`, `GET form-builder/export-all`, `GET form-builder/docs`, `GET form-builder/postman` | View forms |
+| `FormBuilder.Forms.Create` | `POST form-builder`, `POST form-builder/import` | Create/import forms |
+| `FormBuilder.Forms.Edit` / `.Delete` | `PUT form-builder/{id}`, `PATCH form-builder/{id}/status` / `DELETE form-builder/{id}` | Edit / delete forms |
+| `FormBuilder.Imports.View` | `GET import-builder`, `GET import-builder/{id}`, `GET import-builder/defaults` | View import configs |
+| `FormBuilder.Imports.Create` | `POST import-builder`, `POST import-builder/preview` | Create import configs |
+| `FormBuilder.Imports.Edit` / `.Delete` | `PUT/PATCH import-builder/{id}` / `DELETE import-builder/{id}` | Edit / delete import configs |
+| `FormBuilder.Uploads.View` | `GET upload-builder`, `GET upload-builder/{id}`, `GET upload-builder/defaults`, `POST upload-builder/export` | View upload configs |
+| `FormBuilder.Uploads.Create` | `POST upload-builder`, `POST upload-builder/import` | Create upload configs |
+| `FormBuilder.Uploads.Edit` / `.Delete` | `PUT/PATCH upload-builder/{id}`, `PATCH upload-builder/{id}/status` / `DELETE upload-builder/{id}` | Edit / delete upload configs |
+| `FormBuilder.Tables.View` | `GET table-builder`, `GET table-builder/{id}`, `POST table-builder/export` | View table builders |
+| `FormBuilder.Tables.Create` | `POST table-builder`, `POST table-builder/import` | Create table builders |
+| `FormBuilder.Tables.Edit` / `.Delete` | `PUT/PATCH table-builder/{id}` / `DELETE table-builder/{id}` | Edit / delete table builders |
+| `FormBuilder.Tables.Run` | `POST table-builder/custom-api/test`, `POST table-builder/custom-api/execute` | Call a table's custom API |
+| `FormBuilder.DataPickers.View/Create/Edit/Delete` | `data-picker` resource (index+show / store / update / destroy) | Manage data pickers |
+| `FormBuilder.Hooks.Create` | builder saves that generate hook/listener classes | Write hook PHP files (also needs `allow_hook_generation`) |
+
+Runtime routes need authentication only (plus each config's middlewares, where you can add
+`can:...`): `GET data-source/{id}[/query|/{path}]`, generated API Builder endpoints,
+`upload/{endpoint}`, `{endpoint}/import[/test|/stage|/template|/temporary/{uuid}]`.
+
+## Upgrading
+
+### To 2.0
+
+1. **Auth is now required everywhere.** Management, tenant and dynamic routes default to
+   `['api', 'auth:api']`. If your app uses another guard (e.g. Sanctum), set
+   `datasources.routes.*.middleware` in the published config.
+2. **Grant the permissions** above to your admin roles
+   (`php artisan authentication:sync-permissions ...`) or define Gates; otherwise builder
+   routes return 403.
+3. **Public generated APIs** must now be opted into by setting
+   `datasources.routes.dynamic.middleware` to `['api']`.
+4. **Custom SQL**: queries containing `;`, `INTO`, `SLEEP`, `COPY`, `FOR UPDATE`, etc. are now
+   rejected (also at runtime). Review stored data sources. Optionally set
+   `LARAVEL_FORM_BUILDER_QUERY_CONNECTION` to a read-only connection.
+5. **`isDebug`** needs `app.debug=true` and `FormBuilder.DataSources.Debug`.
+6. **`X-Tenant`** requires an authenticated user permitted by your `datasources.select-tenant`
+   gate (or tenant policy). Apps without `stancl/tenancy` get 422 when sending it.
+7. **Uploads** without `allowed_extensions` now only accept the default allow-list, and stored
+   file names use the detected extension.
+8. **Hook generation** from the builder is off in production; create hook classes in code, or set
+   `LARAVEL_FORM_BUILDER_ALLOW_HOOK_GENERATION=true` and grant `FormBuilder.Hooks.Create`.
+   Hook classes must implement the package interfaces (import hooks must at least define `handle`).
+9. Requires Laravel 12 or 13 (dropped 10/11).
 
 ## Documentation
 

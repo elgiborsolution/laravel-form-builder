@@ -4,7 +4,7 @@ namespace ESolution\DataSources\Tests\Unit\Support;
 
 use ESolution\DataSources\Models\ApiConfig;
 use ESolution\DataSources\Support\DynamicApiConfigResolver;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class DynamicApiConfigResolverTest extends TestCase
 {

@@ -16,7 +16,7 @@ use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class DataQueryServiceRuntimeTest extends TestCase
 {
@@ -120,7 +120,7 @@ class DataQueryServiceRuntimeTest extends TestCase
         );
 
         $request = Request::create('/api/product/123', 'GET', [
-            'product_id' => 123,
+            'product_id' => '123',
         ]);
 
         $sql = "SELECT 'd-invoice' AS route_name, id FROM products WHERE id = {product_id}";
@@ -289,7 +289,7 @@ class DataQueryServiceRuntimeTest extends TestCase
         $this->assertStringNotContainsString('ORDER BY `id` ASC', $service->capturedQuery);
     }
 
-    public function test_it_rejects_sorting_columns_outside_the_selected_columns(): void
+    public function test_it_ignores_sorting_columns_outside_the_selected_columns(): void
     {
         $service = new SoftDeleteCapturingDataQueryService(
             new DynamicVariableParser(new FakeRuntimeVariableRegistry()),
@@ -311,8 +311,9 @@ class DataQueryServiceRuntimeTest extends TestCase
 
         $response = $service->executeForDataSource($request, $dataSource, 'datasource_q_invalid_sort');
 
-        $this->assertSame(422, $response->getStatusCode());
-        $this->assertStringContainsString('Invalid order_by column', (string) $response->getContent());
+        // Unknown sort columns are ignored (never interpolated) since f488153.
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringNotContainsString('price', strtolower($service->capturedQuery));
     }
 
     public function test_it_wraps_object_response_data_when_record_exists(): void
@@ -796,11 +797,11 @@ class CapturingDataQueryService extends DataQueryService
         );
     }
 
-    public function execute(Request $request, array $definition): JsonResponse
+    public function execute(Request $request, array $definition, ?DataSource $dataSource = null): JsonResponse
     {
         $this->capturedDefinition = $definition;
 
-        return new JsonResponse(['ok' => true], 200);
+        return parent::execute($request, $definition, $dataSource);
     }
 
     protected function runQueryDirectly(mixed $queryCount, mixed $query, Request $request, array $definition): array|Collection|\Illuminate\Pagination\LengthAwarePaginator

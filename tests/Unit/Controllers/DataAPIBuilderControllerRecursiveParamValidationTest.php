@@ -6,7 +6,7 @@ use ESolution\DataSources\Controllers\DataAPIBuilderController;
 use ESolution\DataSources\Services\Runtime\DynamicVariableParser;
 use ESolution\DataSources\Support\DynamicApiConfigResolver;
 use ESolution\DataSources\Tests\Support\FakeRuntimeVariableRegistry;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class DataAPIBuilderControllerRecursiveParamValidationTest extends TestCase
 {

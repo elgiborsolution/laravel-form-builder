@@ -50,6 +50,23 @@ class DatabaseConnection
         return DB::connection($connection);
     }
 
+    /**
+     * Connection used to run custom SQL data sources: `datasources.query_connection`
+     * (ideally a read-only DB user) when set, unless a tenant connection was
+     * resolved for this request, which keeps tenant isolation.
+     */
+    public static function queryConnectionName(?string $resolved = null): string
+    {
+        $resolved = is_string($resolved) ? trim($resolved) : '';
+        $readOnly = config('datasources.query_connection');
+
+        if (is_string($readOnly) && trim($readOnly) !== '' && ($resolved === '' || $resolved === self::configuredName())) {
+            return trim($readOnly);
+        }
+
+        return $resolved !== '' ? $resolved : self::configuredName();
+    }
+
     public static function schema(?string $connectionName = null)
     {
         $connection = is_string($connectionName) && trim($connectionName) !== ''

@@ -11,6 +11,7 @@ use ESolution\DataSources\Services\Runtime\DynamicVariableParser;
 use ESolution\DataSources\Models\UploadConfig;
 use ESolution\DataSources\Support\DynamicApiConfigResolver;
 use ESolution\DataSources\Support\DatabaseConnection;
+use ESolution\DataSources\Support\DataSourceConnectionScope;
 use ESolution\DataSources\Support\DatabaseMetadataProvider;
 use ESolution\DataSources\Support\ExecutionConnectionResolver;
 use ESolution\DataSources\Support\MiddlewareConnectionResolver;
@@ -76,13 +77,21 @@ class ApiController extends Controller
   */
     public function handleRequest(Request $request, string $dynamicPath): JsonResponse
     {
-        $headers = $request->header('x-tenant');
-
-        if (!empty($headers)) {
-            tenancy()->initialize($headers);
-            $request->attributes->set('datasources.connection_name', DB::getDefaultConnection());
+        // Never initialize a tenant straight from the header: the scope checks
+        // the authenticated user may access it and ends tenancy afterwards.
+        if (trim((string) $request->header('X-Tenant', '')) !== '') {
+            return app(DataSourceConnectionScope::class)->run(
+                $request,
+                'tenant',
+                fn () => $this->handleScopedRequest($request, $dynamicPath)
+            );
         }
 
+        return $this->handleScopedRequest($request, $dynamicPath);
+    }
+
+    protected function handleScopedRequest(Request $request, string $dynamicPath): JsonResponse
+    {
         $previousValidationConnection = $this->runtimeValidationConnectionName;
         $this->runtimeValidationConnectionName = $this->executionConnectionResolver->resolve($request);
 
@@ -193,7 +202,35 @@ class ApiController extends Controller
   {
       $controller = $this->dataSourceController();
 
-      return $controller?->executeRuntimeRequest($request, $dynamicPath);
+      if ($controller === null) {
+          return null;
+      }
+
+      // Runtime data source URLs get the same default guard as generated APIs.
+      return $this->runMiddlewares(
+          $request,
+          config('datasources.routes.dynamic.middleware', []),
+          fn (Request $request) => $controller->executeRuntimeRequest($request, $dynamicPath)
+      );
+  }
+
+  /**
+   * Run a destination through route-style middleware definitions.
+   *
+   * @param array<int, mixed> $middlewares
+   */
+  protected function runMiddlewares(Request $request, array $middlewares, \Closure $destination): mixed
+  {
+      $middlewares = array_values(array_filter($middlewares));
+
+      if ($middlewares === []) {
+          return $destination($request);
+      }
+
+      return $this->pipeline
+          ->send($request)
+          ->through($this->buildDynamicMiddlewarePipes($middlewares))
+          ->then($destination);
   }
 
   protected function handleUploadBuilderFallback(Request $request, string $dynamicPath): ?JsonResponse
@@ -230,7 +267,8 @@ class ApiController extends Controller
   protected function handleUploadRequest(Request $request, UploadConfig $uploadConfig): JsonResponse
   {
       $maxFileSizeRules = $this->buildUploadMaxFileSizeRules($uploadConfig->max_file_size);
-      $allowedExtensions = $this->normalizeUploadExtensions($uploadConfig->allowed_extensions ?? []);
+      $allowedExtensions = $this->normalizeUploadExtensions($uploadConfig->allowed_extensions ?? [])
+          ?: $this->normalizeUploadExtensions(config('datasources.upload_storage.default_allowed_extensions', []));
 
       $rules = $uploadConfig->multiple
           ? [
@@ -350,43 +388,50 @@ class ApiController extends Controller
       }
 
       $segments = array_values(array_filter(explode('/', $path), static fn ($segment) => $segment !== ''));
-      $controller = app(FormBuilderController::class);
       $method = strtoupper($request->method());
-
-      if ($segments === ['form-builder']) {
-          return match ($method) {
-              'GET' => $controller->index($request),
-              'POST' => $controller->store($request),
-              default => null,
-          };
-      }
 
       if (($segments[0] ?? null) !== 'form-builder') {
           return null;
       }
 
-      if (($segments[1] ?? null) === 'id' && isset($segments[2])) {
-          return $method === 'GET'
-              ? $controller->showById($request, $segments[2])
-              : null;
-      }
+      // [permission key, controller method, arguments]
+      $target = null;
 
-      if (count($segments) === 2) {
-          return match ($method) {
-              'GET' => $controller->showByCode($request, $segments[1]),
-              'PUT' => $controller->update($request, $segments[1]),
-              'DELETE' => $controller->destroy($request, $segments[1]),
+      if ($segments === ['form-builder']) {
+          $target = match ($method) {
+              'GET' => ['forms_view', 'index', []],
+              'POST' => ['forms_create', 'store', []],
               default => null,
           };
+      } elseif (($segments[1] ?? null) === 'id' && isset($segments[2])) {
+          $target = $method === 'GET' ? ['forms_view', 'showById', [$segments[2]]] : null;
+      } elseif (count($segments) === 2) {
+          $target = match ($method) {
+              'GET' => ['forms_view', 'showByCode', [$segments[1]]],
+              'PUT' => ['forms_edit', 'update', [$segments[1]]],
+              'DELETE' => ['forms_delete', 'destroy', [$segments[1]]],
+              default => null,
+          };
+      } elseif (count($segments) === 3 && ($segments[2] ?? null) === 'status') {
+          $target = $method === 'PATCH' ? ['forms_edit', 'updateStatus', [$segments[1]]] : null;
       }
 
-      if (count($segments) === 3 && ($segments[2] ?? null) === 'status') {
-          return $method === 'PATCH'
-              ? $controller->updateStatus($request, $segments[1])
-              : null;
+      if ($target === null) {
+          return null;
       }
 
-      return null;
+      [$permissionKey, $action, $arguments] = $target;
+      $ability = config('datasources.permissions.' . $permissionKey);
+
+      // Same guard as the management form-builder routes.
+      return $this->runMiddlewares(
+          $request,
+          array_merge(
+              config('datasources.routes.management.middleware', ['api', 'auth:api']),
+              is_string($ability) && $ability !== '' ? [\Illuminate\Auth\Middleware\Authorize::class . ':' . $ability] : []
+          ),
+          fn (Request $request) => app(FormBuilderController::class)->{$action}($request, ...$arguments)
+      );
   }
 
   protected function applyRuntimeVariables(Request $request): void
@@ -601,8 +646,9 @@ class ApiController extends Controller
       $disk = Storage::disk($diskName);
       $disk->makeDirectory($basePath);
 
-      $extension = strtolower((string) $file->getClientOriginalExtension());
-      $uniqueName = now()->timestamp . '-' . Str::random(13);
+      // Extension comes from the detected MIME type, never from the client name.
+      $extension = strtolower((string) $file->guessExtension());
+      $uniqueName = now()->timestamp . '-' . Str::random(32);
 
       if ($extension !== '') {
           $uniqueName .= '.' . $extension;
@@ -663,6 +709,8 @@ class ApiController extends Controller
   protected function dispatchResolvedRequest(Request $request, ApiConfig $apiConfigs, mixed $id, ?string $action = null): JsonResponse
   {
         $lookupKey = $this->resolveParentLookupKey($apiConfigs);
+        // Ownership hook: before-execute hooks read this to scope update/delete/restore.
+        $request->attributes->set('datasources.record_id', $id);
 
         if($apiConfigs->method == 'POST'){
             if ($action === 'restore') {
@@ -1101,11 +1149,12 @@ class ApiController extends Controller
                 throw new \RuntimeException("Before execute hook class not found: {$hookClass}");
             }
 
-            $instance = app($hookClass);
-
-            if (! $instance instanceof BeforeExecuteHookInterface) {
+            // Check the stored class name before the container instantiates it.
+            if (! is_string($hookClass) || ! is_subclass_of($hookClass, BeforeExecuteHookInterface::class)) {
                 throw new \RuntimeException("Before execute hook must implement " . BeforeExecuteHookInterface::class);
             }
+
+            $instance = app($hookClass);
 
             $instance->handle($payload, $apiConfig, $request);
         }

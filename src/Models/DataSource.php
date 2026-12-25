@@ -102,16 +102,57 @@ class DataSource extends Model
     }
 
     /**
-     * Validate if the given query is a SELECT statement.
-     * Ensures that only SELECT queries are used to prevent modifications to the database.
+     * Keywords/functions never allowed in a custom data source query: file
+     * access, sleeps/benchmarks, row locks, COPY, cross-database links,
+     * SELECT ... INTO, and server administration functions.
+     */
+    public const DENIED_SQL_KEYWORDS = [
+        'into', 'outfile', 'dumpfile', 'load_file', 'load data',
+        'pg_read_file', 'pg_read_binary_file', 'pg_ls_dir', 'pg_stat_file', 'lo_import', 'lo_export',
+        'pg_sleep', 'sleep', 'benchmark', 'waitfor',
+        'copy', 'dblink', 'dblink_exec', 'dblink_connect',
+        'pg_terminate_backend', 'pg_cancel_backend', 'pg_reload_conf', 'set_config',
+        'xp_cmdshell', 'openrowset', 'opendatasource',
+        'for update', 'for share', 'lock in share mode',
+    ];
+
+    /**
+     * Validate that the query is a single SELECT statement without denied keywords.
+     *
+     * Checked on the raw text (string literals included) so comments or
+     * literals cannot hide anything; false positives inside literals are accepted.
      *
      * @param string $query The SQL query to be validated.
-     * @return bool Returns true if the query starts with SELECT followed by whitespace, otherwise false.
      */
-    public static function validateQuery($query)
+    public static function validateQuery($query): bool
     {
-        $query = trim((string) $query);
+        return self::queryViolation($query) === null;
+    }
 
-        return preg_match('/^\s*select\b/i', $query) === 1;
+    /**
+     * Describe why a query is rejected, or null when it is allowed.
+     */
+    public static function queryViolation($query): ?string
+    {
+        // A single trailing semicolon is tolerated (stripped before execution).
+        $query = trim((string) preg_replace('/;+\s*$/', '', trim((string) $query)));
+
+        if (preg_match('/^\s*select\b/i', $query) !== 1) {
+            return 'Only SELECT queries are allowed.';
+        }
+
+        if (str_contains($query, ';')) {
+            return 'Multiple statements are not allowed.';
+        }
+
+        foreach (self::DENIED_SQL_KEYWORDS as $keyword) {
+            $pattern = '/\b' . str_replace(' ', '\s+', preg_quote($keyword, '/')) . '\b/i';
+
+            if (preg_match($pattern, $query) === 1) {
+                return 'The query uses a forbidden keyword or function: ' . strtoupper($keyword) . '.';
+            }
+        }
+
+        return null;
     }
 }

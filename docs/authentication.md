@@ -11,7 +11,8 @@
 ## Overview
 
 The package does not replace Laravel authentication.
-It works with your existing auth layer through standard middleware and request headers.
+All package routes default to `['api', 'auth:api']` and builder routes additionally require
+`FormBuilder.*` permissions (see README). Change the guard in `datasources.routes.*.middleware`.
 
 ## Token-Based Requests
 
@@ -37,6 +38,10 @@ Example:
 ```http
 X-Tenant: tenant-id
 ```
+
+The tenant is only initialized for an authenticated user that passes the
+`datasources.select-tenant` gate (or your tenant policy `view`), and tenancy is ended after
+the request. See the README "Security" and "Permissions" sections.
 
 `X-Tenant` is also used by Package Builder to determine request scope:
 

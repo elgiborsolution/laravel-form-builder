@@ -3,7 +3,7 @@
 namespace ESolution\DataSources\Tests\Unit\Support;
 
 use ESolution\DataSources\Support\UploadConfigResolver;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class UploadConfigResolverTest extends TestCase
 {

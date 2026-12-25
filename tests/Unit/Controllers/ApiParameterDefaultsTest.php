@@ -41,6 +41,7 @@ class ApiParameterDefaultsTest extends TestCase
         $this->app->instance('validator', new Factory(new Translator(new ArrayLoader(), 'en'), $this->app));
         Container::setInstance($this->app);
         Facade::clearResolvedInstances();
+        $this->app->instance('log', new \Psr\Log\NullLogger());
         Facade::setFacadeApplication($this->app);
     }
 

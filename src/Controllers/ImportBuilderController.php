@@ -12,6 +12,7 @@ use ESolution\DataSources\Services\Import\ImportTemplateReader;
 use ESolution\DataSources\Exceptions\ImportHookException;
 use ESolution\DataSources\Exceptions\ImportRowValidationException;
 use ESolution\DataSources\Support\Concerns\AppliesSearchFilter;
+use ESolution\DataSources\Support\HookGeneration;
 use ESolution\DataSources\Support\DatabaseConnection;
 use ESolution\DataSources\Support\DatabaseMetadataProvider;
 use ESolution\DataSources\Support\ExecutionConnectionResolver;
@@ -1275,6 +1276,7 @@ class ImportBuilderController extends Controller
             return;
         }
 
+        HookGeneration::authorize();
         File::ensureDirectoryExists(dirname($classPath));
         $isBeforeHook = str_starts_with($type, 'before');
         $interface = $isBeforeHook
