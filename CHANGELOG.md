@@ -3,6 +3,11 @@
 All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.0.1] - 2026-12-25
+
+### Fixed
+- Import custom parameters of type `decimal` are no longer cast to float (which dropped digits, e.g. `123456789012345.678901`). The value must be a plain decimal (optional leading `-`, digits, optional fraction) and is kept as a string; other input is rejected with a validation error. `float` parameters are unchanged.
+
 ## [2.0.0] - 2026-12-25
 
 ### Security
