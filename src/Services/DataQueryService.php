@@ -1158,6 +1158,10 @@ class DataQueryService
             return (string) $value;
         }
 
+        if (! is_scalar($value) && ! $value instanceof \Stringable) {
+            throw new \InvalidArgumentException('Query parameter values must be scalar.');
+        }
+
         $quoted = DatabaseConnection::connection($this->executionConnectionName)->getPdo()->quote((string) $value);
 
         return $quoted !== false ? $quoted : "'" . str_replace("'", "''", (string) $value) . "'";

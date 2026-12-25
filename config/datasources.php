@@ -87,6 +87,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Tenant access (X-Tenant / database_scope=tenant)
+    |--------------------------------------------------------------------------
+    |
+    | A tenant is only selected when the authenticated user passes the
+    | `datasources.select-tenant` gate, else a Tenant policy `view`, else when
+    | this user attribute equals the tenant key. Otherwise 403.
+    |
+    */
+    'tenancy' => [
+        'user_tenant_attribute' => 'tenant_id',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Permissions (Module.Resource.Action)
     |--------------------------------------------------------------------------
     |

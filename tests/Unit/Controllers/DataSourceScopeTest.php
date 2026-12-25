@@ -69,7 +69,7 @@ class DataSourceScopeTest extends TestCase
         $this->app->instance(\Illuminate\Contracts\Routing\ResponseFactory::class, new class extends \Illuminate\Routing\ResponseFactory {
             public function __construct() {}
         });
-        // CustomQueryService report()s hidden DB errors; swallow them in this bare container.
+        // Bare container: some code paths may report() exceptions.
         $this->app->instance(\Illuminate\Contracts\Debug\ExceptionHandler::class, new class implements \Illuminate\Contracts\Debug\ExceptionHandler {
             public function report(\Throwable $e) {}
             public function shouldReport(\Throwable $e) { return false; }
@@ -85,6 +85,10 @@ class DataSourceScopeTest extends TestCase
         \Illuminate\Pagination\Paginator::currentPageResolver(static fn () => 1);
         \Illuminate\Pagination\Paginator::currentPathResolver(static fn () => "/");
         \Illuminate\Pagination\Paginator::queryStringResolver(static fn () => []);
+        // Tenant access is deny-by-default; these scope tests grant every tenant.
+        $gate = new \Illuminate\Auth\Access\Gate($this->app, fn () => null);
+        $gate->define('datasources.select-tenant', fn () => true);
+        $this->app->instance(\Illuminate\Contracts\Auth\Access\Gate::class, $gate);
         Facade::setFacadeApplication($this->app);
         DB::setDefaultConnection('central');
         Request::macro('validate', function (array $rules): array {
@@ -336,6 +340,19 @@ class DataSourceScopeTest extends TestCase
             $this->fail('Authentication is required.');
         } catch (\Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException $exception) {
             $this->assertSame(401, $exception->getStatusCode());
+            $this->assertFalse($this->tenancy->initialized);
+        }
+    }
+
+    public function test_tenant_access_is_denied_without_gate_policy_or_matching_user_tenant(): void
+    {
+        $this->app->instance(\Illuminate\Contracts\Auth\Access\Gate::class, new \Illuminate\Auth\Access\Gate($this->app, fn () => null));
+
+        try {
+            $this->controller->listTables($this->request(['database_scope' => 'tenant', 'tenant_id' => 'a']));
+            $this->fail('Tenant access must be denied by default.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
             $this->assertFalse($this->tenancy->initialized);
         }
     }

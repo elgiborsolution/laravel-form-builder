@@ -146,8 +146,13 @@ Requirements: PHP 8.2+, Laravel 12 or 13. `stancl/tenancy` is optional (only nee
 - **`isDebug=1`** (SQL + EXPLAIN, cache bypass) is honored only when `app.debug` is true
   **and** the user has `FormBuilder.DataSources.Debug`.
 - **`X-Tenant`** never initializes tenancy directly: the switch goes through
-  `DataSourceConnectionScope`, which requires an authenticated user, honors a
-  `datasources.select-tenant` gate (or a tenant policy `view`), and ends tenancy after the request.
+  `DataSourceConnectionScope`, which requires an authenticated user and is **deny by
+  default**: access is granted by your `datasources.select-tenant` gate, else a Tenant
+  policy `view`, else when the user's `tenant_id` (`datasources.tenancy.user_tenant_attribute`)
+  equals the tenant key. Tenancy is ended after the request. Authentication runs before the
+  tenant switch, so users/tokens must resolve on the central connection.
+- The keyword deny-list is defence in depth, not a sandbox: point
+  `LARAVEL_FORM_BUILDER_QUERY_CONNECTION` at a SELECT-only DB user in production.
 - **Uploads** are validated against the config's `allowed_extensions`, or the default
   allow-list `datasources.upload_storage.default_allowed_extensions` (images, pdf, office,
   csv/txt). Files are stored under a random name with the extension detected from the
@@ -227,14 +232,20 @@ Runtime routes need authentication only (plus each config's middlewares, where y
    rejected (also at runtime). Review stored data sources. Optionally set
    `LARAVEL_FORM_BUILDER_QUERY_CONNECTION` to a read-only connection.
 5. **`isDebug`** needs `app.debug=true` and `FormBuilder.DataSources.Debug`.
-6. **`X-Tenant`** requires an authenticated user permitted by your `datasources.select-tenant`
-   gate (or tenant policy). Apps without `stancl/tenancy` get 422 when sending it.
+6. **`X-Tenant`** requires an authenticated user allowed by your `datasources.select-tenant`
+   gate, a Tenant policy `view`, or a matching `tenant_id` user attribute; otherwise 403.
+   Apps that authenticate tenant-local users should define that gate. Apps without
+   `stancl/tenancy` get 422 when sending the header.
 7. **Uploads** without `allowed_extensions` now only accept the default allow-list, and stored
    file names use the detected extension.
 8. **Hook generation** from the builder is off in production; create hook classes in code, or set
    `LARAVEL_FORM_BUILDER_ALLOW_HOOK_GENERATION=true` and grant `FormBuilder.Hooks.Create`.
-   Hook classes must implement the package interfaces (import hooks must at least define `handle`).
-9. Requires Laravel 12 or 13 (dropped 10/11).
+   Hook classes must implement the package interfaces (`DataSourceBeforeExecuteHookInterface`,
+   `AfterExecuteHookInterface`, `BeforeExecuteHookInterface`, `ImportBeforeExecuteHookInterface`,
+   `ImportAfterExecuteHookInterface`); duck-typed legacy import hooks are no longer called.
+9. Placeholders inside quotes (`'{id}'`, `':name'`) are rejected; remove the quotes, values
+   are quoted automatically.
+10. Requires Laravel 12 or 13 (dropped 10/11).
 
 ## Documentation
 

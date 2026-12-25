@@ -102,18 +102,20 @@ class DataSource extends Model
     }
 
     /**
-     * Keywords/functions never allowed in a custom data source query: file
-     * access, sleeps/benchmarks, row locks, COPY, cross-database links,
-     * SELECT ... INTO, and server administration functions.
+     * Regex fragments (matched as whole words, case-insensitive) never allowed in
+     * a custom data source query: file access, sleeps/locks, COPY, cross-database
+     * links, query-from-string helpers, sequence/large-object writes, SELECT INTO
+     * and server administration. Defence in depth only: run custom SQL on a
+     * read-only `datasources.query_connection`.
      */
-    public const DENIED_SQL_KEYWORDS = [
-        'into', 'outfile', 'dumpfile', 'load_file', 'load data',
-        'pg_read_file', 'pg_read_binary_file', 'pg_ls_dir', 'pg_stat_file', 'lo_import', 'lo_export',
-        'pg_sleep', 'sleep', 'benchmark', 'waitfor',
-        'copy', 'dblink', 'dblink_exec', 'dblink_connect',
-        'pg_terminate_backend', 'pg_cancel_backend', 'pg_reload_conf', 'set_config',
+    public const DENIED_SQL_PATTERNS = [
+        'into', 'outfile', 'dumpfile', 'load_file', 'load\s+data',
+        'pg_read_\w+', 'pg_ls_\w+', 'pg_stat_file', 'lo_\w+',
+        'pg_sleep\w*', 'sleep', 'benchmark', 'waitfor', 'get_lock', 'release_lock',
+        'copy', 'dblink\w*', '\w+_to_xml\w*', 'query_to_\w+',
+        'setval', 'nextval', 'pg_terminate_backend', 'pg_cancel_backend', 'pg_reload_conf', 'set_config',
         'xp_cmdshell', 'openrowset', 'opendatasource',
-        'for update', 'for share', 'lock in share mode',
+        'for\s+update', 'for\s+share', 'for\s+no\s+key\s+update', 'for\s+key\s+share', 'lock\s+in\s+share\s+mode',
     ];
 
     /**
@@ -145,11 +147,19 @@ class DataSource extends Model
             return 'Multiple statements are not allowed.';
         }
 
-        foreach (self::DENIED_SQL_KEYWORDS as $keyword) {
-            $pattern = '/\b' . str_replace(' ', '\s+', preg_quote($keyword, '/')) . '\b/i';
+        // PostgreSQL U&"..." escapes can spell any identifier past the word checks.
+        if (preg_match('/\bU&\s*["\']/i', $query) === 1) {
+            return 'Unicode-escaped identifiers or strings are not allowed.';
+        }
 
-            if (preg_match($pattern, $query) === 1) {
-                return 'The query uses a forbidden keyword or function: ' . strtoupper($keyword) . '.';
+        // A placeholder inside quotes ('{id}', ':name') would break out of the quoted value.
+        if (preg_match('/[\'"`]\s*(\{[A-Za-z0-9_]+\}|(?<!:):[A-Za-z_])|\{[A-Za-z0-9_]+\}\s*[\'"`]/', $query) === 1) {
+            return 'Placeholders must not be wrapped in quotes; values are quoted automatically.';
+        }
+
+        foreach (self::DENIED_SQL_PATTERNS as $pattern) {
+            if (preg_match('/\b' . $pattern . '\b/i', $query, $match) === 1) {
+                return 'The query uses a forbidden keyword or function: ' . strtoupper(preg_replace('/\s+/', ' ', $match[0])) . '.';
             }
         }
 

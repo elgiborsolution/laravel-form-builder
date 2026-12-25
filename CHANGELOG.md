@@ -16,8 +16,11 @@ All notable changes to this project are documented here. Format follows
 - Placeholder substitution (`{route}`, `:custom`) is a single pass, so substituted values
   are never re-scanned.
 - `isDebug` requires `app.debug` and `FormBuilder.DataSources.Debug`.
-- `X-Tenant` switches tenants only through `DataSourceConnectionScope` (authenticated user +
-  tenant gate) and tenancy is ended after the request.
+- `X-Tenant` switches tenants only through `DataSourceConnectionScope` (authenticated user,
+  deny by default unless the `datasources.select-tenant` gate, a Tenant policy or the user's
+  `tenant_id` allows it) and tenancy is ended after the request.
+- Placeholders wrapped in quotes and PostgreSQL `U&` escapes are rejected; array values for
+  placeholders return 422 instead of 500.
 - Uploads: default extension allow-list, MIME-detected extension, random file names.
 - Hook classes are type-checked before instantiation; hook file generation / artisan calls
   from HTTP are off in production and need `FormBuilder.Hooks.Create`.
@@ -26,7 +29,7 @@ All notable changes to this project are documented here. Format follows
   checks as the management routes.
 
 ### Added
-- `datasources.permissions`, `datasources.query_connection`, `datasources.allow_hook_generation`,
+- `datasources.permissions`, `datasources.query_connection`, `datasources.tenancy.user_tenant_attribute`, `datasources.allow_hook_generation`,
   `datasources.upload_storage.default_allowed_extensions`, `datasources.routes.tenant.middleware`.
 - `datasources.record_id` request attribute for ownership checks in before-execute hooks.
 - Testbench/PHPUnit test setup (`composer test`), feature tests for the above, GitHub Actions CI.

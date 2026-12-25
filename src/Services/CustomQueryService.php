@@ -101,6 +101,11 @@ class CustomQueryService
      */
     protected function inspect(string $query, ?string $connectionName = null, array $customParameters = []): array
     {
+        // Check the stored template too: dummy substitution below hides quoted placeholders.
+        if (trim($query) !== '' && ($violation = DataSource::queryViolation($query)) !== null) {
+            throw new \InvalidArgumentException($violation);
+        }
+
         $query = $this->runtimeVariableParser->parse($query);
         $query = $this->replaceRoutePlaceholders((string) $query);
         $syncedCustomParameters = $this->syncCustomParameters($customParameters, (string) $query);

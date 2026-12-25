@@ -1836,12 +1836,6 @@ class DataAPIBuilderController extends Controller
             : $this->buildRouteName($request->input('endpoint'), $request->input('method')),
      ]);
 
-     $eventClass = "App\\Events\\AfterRunnerApiBuiderEvent";
-
-     if (!class_exists($eventClass)) {
-         HookGeneration::authorize();
-         Artisan::call('make:event AfterRunnerApiBuiderEvent');
-     } 
 
     $validated = $request->validate([
       'route_name' => ['required', 'string', Rule::unique(DatabaseConnection::validationTable('api_configs'), 'route_name')],
@@ -2057,12 +2051,6 @@ class DataAPIBuilderController extends Controller
             : $this->buildRouteName($request->input('endpoint'), $request->input('method')),
      ]);
 
-     $eventClass = "App\\Events\\AfterRunnerApiBuiderEvent";
-
-     if (!class_exists($eventClass)) {
-         HookGeneration::authorize();
-         Artisan::call('make:event AfterRunnerApiBuiderEvent');
-     } 
     $dataApiBuilder = ApiConfig::on(DatabaseConnection::configuredName())
         ->where('id', $id)
         ->first();
@@ -2248,12 +2236,6 @@ class DataAPIBuilderController extends Controller
             : '',
      ]);
 
-     $eventClass = "App\\Events\\AfterRunnerApiBuiderEvent";
-
-     if (!class_exists($eventClass)) {
-         HookGeneration::authorize();
-         Artisan::call('make:event AfterRunnerApiBuiderEvent');
-     }
     $databaseScope = $this->resolveRequestDatabaseScope($request);
     $databaseScopeBeforeSave = (string) $request->input('database_scope', 'central');
 

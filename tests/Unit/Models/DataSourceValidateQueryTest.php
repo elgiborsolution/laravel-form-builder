@@ -36,6 +36,12 @@ SQL;
             'select benchmark(1000000, md5(1))',
             "select * from dblink('x', 'select 1') as t(a int)",
             'select * from users for update',
+            "select pg_sleep_for('5 seconds')",
+            "select query_to_xml('delete from users', true, false, '')",
+            'select U&"pg\\005Fread\\005Ffile"(\'/etc/passwd\')',
+            "select setval('users_id_seq', 1)",
+            "select * from users where name = ':name'",
+            "select * from users where id = '{id}'",
         ] as $query) {
             $this->assertFalse(DataSource::validateQuery($query), $query);
         }
@@ -44,5 +50,6 @@ SQL;
     public function test_it_allows_a_trailing_semicolon(): void
     {
         $this->assertTrue(DataSource::validateQuery('select id from products;'));
+        $this->assertTrue(DataSource::validateQuery("select id from products where name like '%' || :kw || '%' and created_at::date = {day} [[ and id = :id ]]"));
     }
 }
