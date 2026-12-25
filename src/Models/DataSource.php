@@ -110,7 +110,7 @@ class DataSource extends Model
      */
     public const DENIED_SQL_PATTERNS = [
         'into', 'outfile', 'dumpfile', 'load_file', 'load\s+data',
-        'pg_read_\w+', 'pg_ls_\w+', 'pg_stat_file', 'lo_\w+',
+        'pg_read_\w+', 'pg_ls_\w+', 'pg_stat_file', 'pg_file_\w+', 'lo_\w+', 'pg_advisory\w*',
         'pg_sleep\w*', 'sleep', 'benchmark', 'waitfor', 'get_lock', 'release_lock',
         'copy', 'dblink\w*', '\w+_to_xml\w*', 'query_to_\w+',
         'setval', 'nextval', 'pg_terminate_backend', 'pg_cancel_backend', 'pg_reload_conf', 'set_config',
@@ -157,9 +157,15 @@ class DataSource extends Model
             return 'Placeholders must not be wrapped in quotes; values are quoted automatically.';
         }
 
+        // Scan the raw text and a copy with comments blanked (catches `for/**/update`).
+        // Raw is scanned too because stripping `--` could swallow code after a literal '--'.
+        $withoutComments = (string) preg_replace(['#/\*.*?\*/#s', '/--[^\n]*/'], ' ', $query);
+
         foreach (self::DENIED_SQL_PATTERNS as $pattern) {
-            if (preg_match('/\b' . $pattern . '\b/i', $query, $match) === 1) {
-                return 'The query uses a forbidden keyword or function: ' . strtoupper(preg_replace('/\s+/', ' ', $match[0])) . '.';
+            foreach ([$query, $withoutComments] as $text) {
+                if (preg_match('/\b' . $pattern . '\b/i', $text, $match) === 1) {
+                    return 'The query uses a forbidden keyword or function: ' . strtoupper(preg_replace('/\s+/', ' ', $match[0])) . '.';
+                }
             }
         }
 

@@ -124,6 +124,13 @@ GET /api/data-source/users-list/query?page=1&per_page=10
 
 Requirements: PHP 8.2+, Laravel 12 or 13. `stancl/tenancy` is optional (only needed for `X-Tenant` / tenant scope).
 
+> **Generated CRUD endpoints have no per-record ownership check by default.** Any user who
+> passes the route's auth/permission middleware can read, update or delete any row by id.
+> Add a before-execute hook (see *Record ownership* below) for user-owned data.
+
+> **Production: set `LARAVEL_FORM_BUILDER_QUERY_CONNECTION`** to a connection whose DB user has
+> `SELECT`-only grants. The SQL keyword filter is defence in depth, not a sandbox.
+
 - **Authentication by default.** Management (builder) routes use `['api', 'auth:api']`
   (`datasources.routes.management.middleware`). Generated runtime APIs (API Builder,
   Upload Builder, Import Builder and data source URLs) use `['api', 'auth:api']` plus
@@ -134,20 +141,26 @@ Requirements: PHP 8.2+, Laravel 12 or 13. `stancl/tenancy` is optional (only nee
   with Laravel's `Authorize` (`can`) middleware.
 - **Raw SQL data sources** are an admin feature (`FormBuilder.DataSources.Create/Edit/Run`).
   Queries must be a single `SELECT`; `;` (multiple statements) and a deny-list of
-  keywords/functions (`INTO`, `OUTFILE`, `DUMPFILE`, `LOAD_FILE`, `pg_read_file`, `pg_sleep`,
-  `SLEEP`, `BENCHMARK`, `COPY`, `dblink`, `FOR UPDATE`, ...) are rejected on save, on
-  validate/preview and again at runtime. Set `LARAVEL_FORM_BUILDER_QUERY_CONNECTION` to a
+  keywords/functions (`INTO`, `OUTFILE`, `DUMPFILE`, `LOAD_FILE`, `pg_read_file`, `pg_file_*`,
+  `pg_advisory*`, `pg_sleep`, `SLEEP`, `BENCHMARK`, `COPY`, `dblink`, `FOR UPDATE`, ...) are
+  rejected on save, on validate/preview and again at runtime (also with SQL comments
+  stripped). Set `LARAVEL_FORM_BUILDER_QUERY_CONNECTION` to a
   connection whose DB user only has `SELECT` grants; custom SQL runs there (central scope;
-  tenant-scope requests keep the tenant connection). Database error text is logged and
+  tenant-scope requests keep the tenant connection), with a statement timeout of
+  `LARAVEL_FORM_BUILDER_QUERY_TIMEOUT` seconds (default 15; pgsql `statement_timeout`,
+  MySQL `max_execution_time`, MariaDB `max_statement_time`). Database error text is logged and
   replaced by a generic message unless `app.debug` is on.
 - **Bound parameters.** `{route}`, `:custom` and `{{ runtime.variables }}` in custom SQL, and
   data source / API filters, are turned into `?` bindings in one pass over the stored SQL.
   A runtime variable is inlined raw only when it is registered with type `identifier` and its
   value matches `^[A-Za-z_][A-Za-z0-9_]*$` (e.g. a tenant table suffix); everything else is bound.
-  `table_name`/`columns` still accept runtime variables as identifiers.
+  `table_name`/`columns` accept only `identifier`-typed runtime variables. Request values
+  (filters, `:custom` parameters) are always bound as-is and never `{{ }}`-expanded; only
+  stored defaults are. `LIKE` filters escape `%` and `_`.
 - **Custom API (Table Builder)** external URLs must be http(s) and may not resolve to
-  loopback/private/link-local/metadata ranges (127/8, 10/8, 172.16/12, 192.168/16, 169.254/16,
-  100.64/10, ::1, fc00::/7, fe80::/10) unless the host is in
+  loopback/private/link-local/metadata/reserved ranges (Symfony `IpUtils::PRIVATE_SUBNETS`
+  plus 100.64/10, 198.18/15, 224/4, 240/4, multicast; IPv4 embedded in IPv4-mapped/compatible,
+  NAT64 `64:ff9b::/96` and 6to4 `2002::/16` IPv6 addresses is checked as IPv4) unless the host is in
   `datasources.custom_api.allowed_hosts` (`LARAVEL_FORM_BUILDER_CUSTOM_API_ALLOWED_HOSTS`).
   The vetted IP is pinned, redirects are not followed, timeouts apply.
 - **Error messages.** Database and PHP errors are never echoed: clients get
@@ -159,7 +172,9 @@ Requirements: PHP 8.2+, Laravel 12 or 13. `stancl/tenancy` is optional (only nee
   `DataSourceConnectionScope`, which requires an authenticated user and is **deny by
   default**: access is granted by your `datasources.select-tenant` gate, else a Tenant
   policy `view`, else when the user's `tenant_id` (`datasources.tenancy.user_tenant_attribute`)
-  equals the tenant key. Tenancy is ended after the request. Authentication runs before the
+  equals the tenant key. Tenancy is ended after the request. Tenant routes do not use
+  stancl's request-data initializer; the catch-all dynamic route sits behind the dynamic
+  auth middleware, so nothing is looked up before authentication. Authentication runs before the
   tenant switch, so users/tokens must resolve on the central connection.
 - The keyword deny-list is defence in depth, not a sandbox: point
   `LARAVEL_FORM_BUILDER_QUERY_CONNECTION` at a SELECT-only DB user in production.
@@ -167,13 +182,13 @@ Requirements: PHP 8.2+, Laravel 12 or 13. `stancl/tenancy` is optional (only nee
   allow-list `datasources.upload_storage.default_allowed_extensions` (images, pdf, office,
   csv/txt). Files are stored under a random name with the extension detected from the
   MIME type, never the client file name.
-- **Record ownership.** Generated update/delete/restore endpoints act on the id in the URL.
+- **Record ownership (not enforced by default).** Generated update/delete/restore endpoints act on the id in the URL.
   Enforce ownership in a before-execute hook: the resolved id is available as
   `$request->attributes->get('datasources.record_id')`; throw `ApiHookException(403, ...)` to deny.
 - **Hook classes** must implement the package hook interface; the class name is checked
   before the container instantiates it. Writing hook/listener PHP files from the builder
-  (and the related `artisan make:*` calls) is disabled in production
-  (`LARAVEL_FORM_BUILDER_ALLOW_HOOK_GENERATION`) and requires `FormBuilder.Hooks.Create`.
+  (and the related `artisan make:*` calls) is disabled unless
+  `LARAVEL_FORM_BUILDER_ALLOW_HOOK_GENERATION=true` and requires `FormBuilder.Hooks.Create`.
 - Runtime query logs contain ids and timings only, never SQL values or request bodies.
 
 ## Permissions
@@ -248,7 +263,7 @@ Runtime routes need authentication only (plus each config's middlewares, where y
    `stancl/tenancy` get 422 when sending the header.
 7. **Uploads** without `allowed_extensions` now only accept the default allow-list, and stored
    file names use the detected extension.
-8. **Hook generation** from the builder is off in production; create hook classes in code, or set
+8. **Hook generation** from the builder is off by default; create hook classes in code, or set
    `LARAVEL_FORM_BUILDER_ALLOW_HOOK_GENERATION=true` and grant `FormBuilder.Hooks.Create`.
    Hook classes must implement the package interfaces (`DataSourceBeforeExecuteHookInterface`,
    `AfterExecuteHookInterface`, `BeforeExecuteHookInterface`, `ImportBeforeExecuteHookInterface`,
@@ -260,6 +275,13 @@ Runtime routes need authentication only (plus each config's middlewares, where y
     identifier (table/column name), register it with type `identifier`.
 12. Table Builder custom APIs pointing at internal hosts need
     `LARAVEL_FORM_BUILDER_CUSTOM_API_ALLOWED_HOSTS`.
+13. Runtime variables in `table_name` / `columns` must be registered with type `identifier`;
+    request values are no longer `{{ }}`-expanded.
+14. The tenant route group no longer adds stancl's `InitializeTenancyByRequestData`; tenancy is
+    switched by `X-Tenant` through `DataSourceConnectionScope` after authentication.
+15. `GET data-source/{id}` with a numeric id is the resource *show* route
+    (`FormBuilder.DataSources.View`); run a data source by its non-numeric route path.
+16. Custom SQL on `query_connection` gets a statement timeout (`LARAVEL_FORM_BUILDER_QUERY_TIMEOUT`, default 15s).
 
 ## Documentation
 

@@ -2,12 +2,22 @@
 
 namespace ESolution\DataSources\Support;
 
+use Symfony\Component\HttpFoundation\IpUtils;
+
 /** Blocks outbound HTTP to private, loopback, link-local and metadata addresses (SSRF). */
 class OutboundUrlGuard
 {
-    public const BLOCKED_RANGES = [
-        '0.0.0.0/8', '127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16',
-        '169.254.0.0/16', '100.64.0.0/10', '::/128', '::1/128', 'fc00::/7', 'fe80::/10',
+    /** Non-public IPv4 space (loopback, RFC1918, link-local/metadata, CGNAT, test, benchmark, multicast, reserved). */
+    public const BLOCKED_V4 = [
+        '0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12',
+        '192.0.0.0/24', '192.0.2.0/24', '192.88.99.0/24', '192.168.0.0/16', '198.18.0.0/15',
+        '198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/4', '240.0.0.0/4',
+    ];
+
+    /** Non-public IPv6 space. Embedded-IPv4 forms are unwrapped and checked as IPv4 first. */
+    public const BLOCKED_V6 = [
+        '::/128', '::1/128', 'fc00::/7', 'fe80::/10', 'fec0::/10', 'ff00::/8',
+        '2001:db8::/32', '2001::/32', '64:ff9b:1::/48', '100::/64',
     ];
 
     /**
@@ -46,37 +56,42 @@ class OutboundUrlGuard
 
     public static function isBlocked(string $ip): bool
     {
-        // IPv4-mapped IPv6 (::ffff:a.b.c.d) is checked as IPv4.
-        if (preg_match('/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i', $ip, $m) === 1) {
-            $ip = $m[1];
-        }
-
         $packed = @inet_pton($ip);
         if ($packed === false) {
             return true;
         }
 
-        foreach (self::BLOCKED_RANGES as $range) {
-            [$subnet, $bits] = explode('/', $range);
-            $subnetPacked = inet_pton($subnet);
-            if (strlen($subnetPacked) !== strlen($packed)) {
-                continue;
+        if (strlen($packed) === 16) {
+            $embedded = self::embeddedIpv4($packed);
+            if ($embedded !== null) {
+                return IpUtils::checkIp($embedded, self::BLOCKED_V4);
             }
-            $bytes = intdiv((int) $bits, 8);
-            $remainder = (int) $bits % 8;
-            if (strncmp($packed, $subnetPacked, $bytes) !== 0) {
-                continue;
-            }
-            if ($remainder === 0) {
-                return true;
-            }
-            $mask = (0xFF << (8 - $remainder)) & 0xFF;
-            if ((ord($packed[$bytes]) & $mask) === (ord($subnetPacked[$bytes]) & $mask)) {
-                return true;
-            }
+
+            return IpUtils::checkIp(inet_ntop($packed), self::BLOCKED_V6);
         }
 
-        return false;
+        return IpUtils::checkIp(inet_ntop($packed), self::BLOCKED_V4);
+    }
+
+    /**
+     * IPv4 address carried inside an IPv6 one: mapped (::ffff:0:0/96), compatible (::/96),
+     * NAT64 (64:ff9b::/96) and 6to4 (2002::/16).
+     */
+    protected static function embeddedIpv4(string $packed): ?string
+    {
+        $prefix = substr($packed, 0, 12);
+
+        if ($prefix === str_repeat("\0", 10) . "\xff\xff"
+            || $prefix === str_repeat("\0", 12)
+            || $prefix === "\x00\x64\xff\x9b" . str_repeat("\0", 8)) {
+            return inet_ntop(substr($packed, 12, 4));
+        }
+
+        if (substr($packed, 0, 2) === "\x20\x02") {
+            return inet_ntop(substr($packed, 2, 4));
+        }
+
+        return null;
     }
 
     /** @return array<int, string> */

@@ -42,6 +42,10 @@ SQL;
             "select setval('users_id_seq', 1)",
             "select * from users where name = ':name'",
             "select * from users where id = '{id}'",
+            'select * from users for/**/update',
+            "select * from users for -- x\n update",
+            'select pg_advisory_lock(1)',
+            "select pg_file_write('/tmp/x', 'y', false)",
         ] as $query) {
             $this->assertFalse(DataSource::validateQuery($query), $query);
         }

@@ -207,12 +207,8 @@ class ApiController extends Controller
           return null;
       }
 
-      // Runtime data source URLs get the same default guard as generated APIs.
-      return $this->runMiddlewares(
-          $request,
-          config('datasources.routes.dynamic.middleware', []),
-          fn (Request $request) => $controller->executeRuntimeRequest($request, $dynamicPath)
-      );
+      // The dispatch route already ran datasources.routes.dynamic.middleware.
+      return $controller->executeRuntimeRequest($request, $dynamicPath);
   }
 
   /**
@@ -363,10 +359,8 @@ class ApiController extends Controller
 
   protected function runDynamicUploadMiddlewarePipeline(Request $request, UploadConfig $uploadConfig, \Closure $destination): JsonResponse
   {
-      $middlewares = array_values(array_filter(array_merge(
-          config('datasources.routes.dynamic.middleware', []),
-          $uploadConfig->middlewares ?? []
-      )));
+      // datasources.routes.dynamic.middleware already ran on the dispatch route.
+      $middlewares = array_values(array_filter($uploadConfig->middlewares ?? []));
 
       if ($middlewares === []) {
           return $destination($request);
@@ -424,11 +418,14 @@ class ApiController extends Controller
       [$permissionKey, $action, $arguments] = $target;
       $ability = config('datasources.permissions.' . $permissionKey);
 
-      // Same guard as the management form-builder routes.
+      // Same guard as the management form-builder routes (minus what the dispatch route already ran).
       return $this->runMiddlewares(
           $request,
           array_merge(
-              config('datasources.routes.management.middleware', ['api', 'auth:api']),
+              array_values(array_diff(
+                  config('datasources.routes.management.middleware', ['api', 'auth:api']),
+                  config('datasources.routes.dynamic.middleware', ['api', 'auth:api'])
+              )),
               is_string($ability) && $ability !== '' ? [\Illuminate\Auth\Middleware\Authorize::class . ':' . $ability] : []
           ),
           fn (Request $request) => app(FormBuilderController::class)->{$action}($request, ...$arguments)
@@ -693,7 +690,7 @@ class ApiController extends Controller
   protected function prepareRuntimeRequest(Request $request, array $params): ?JsonResponse
   {
       try {
-          $this->applyRuntimeVariables($request);
+          // Request input is never runtime-parsed (a client could read {{ vars }}); only configured defaults are.
           $this->applyRuntimeDefaults($request, $params);
           $request->merge($this->normalizeDeclaredArrayPayload($request->all(), $params));
       } catch (InvalidRuntimeVariableException $e) {
@@ -1298,10 +1295,8 @@ class ApiController extends Controller
 
   protected function runDynamicMiddlewarePipeline(Request $request, ApiConfig $apiConfig, \Closure $destination): JsonResponse
   {
-        $middlewares = array_values(array_filter(array_merge(
-            config('datasources.routes.dynamic.middleware', []),
-            $apiConfig->middlewares ?? []
-        )));
+        // datasources.routes.dynamic.middleware already ran on the dispatch route.
+        $middlewares = array_values(array_filter($apiConfig->middlewares ?? []));
 
         if ($middlewares === []) {
             return $destination($request);

@@ -106,10 +106,8 @@ class DataSourceConnectionScope
 
     protected function authorizeTenantAccess(Request $request, object $tenant): void
     {
+        // Auth middleware always runs first and sets the guard used by $request->user().
         $user = $request->user();
-        if ($user === null && $request->bearerToken()) {
-            $user = $request->user('api');
-        }
         if ($user === null) {
             throw new UnauthorizedHttpException('Bearer', 'Authentication is required to access a tenant database.');
         }

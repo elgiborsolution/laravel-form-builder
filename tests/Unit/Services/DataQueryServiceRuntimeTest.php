@@ -653,9 +653,10 @@ class DataQueryServiceRuntimeTest extends TestCase
         );
         $pgsqlService->useConnectionName('pgsql_connection');
 
-        $this->assertSame(" AND `name` LIKE ?", $mysqlService->exposeBuildFilterClause('name', 'ILIKE', 'john'));
-        $this->assertSame(" AND \"name\" ILIKE ?", $pgsqlService->exposeBuildFilterClause('name', 'ILIKE', 'john'));
-        $this->assertSame(['%john%'], $pgsqlService->exposeBindings());
+        $this->assertSame(" AND `name` LIKE ? ESCAPE '!'", $mysqlService->exposeBuildFilterClause('name', 'ILIKE', 'john'));
+        $this->assertSame(" AND \"name\" ILIKE ? ESCAPE '!'", $pgsqlService->exposeBuildFilterClause('name', 'ILIKE', '50%_off!'));
+        // Wildcards in user input are matched literally.
+        $this->assertSame(['%50!%!_off!!%'], $pgsqlService->exposeBindings());
     }
 
     public function test_it_removes_conditional_block_when_custom_parameter_is_missing(): void

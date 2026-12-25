@@ -131,13 +131,50 @@ class SecurityTest extends TestCase
         $this->postJson('/api/anything/import')->assertStatus(401);
     }
 
-    public function test_x_tenant_header_does_not_initialize_tenancy_directly(): void
+    public function test_x_tenant_without_tenancy_package_is_rejected(): void
     {
-        // Without stancl/tenancy the scope rejects the tenant switch instead of
-        // calling tenancy() straight from the header.
         $this->actAs()->getJson('/api/whatever', ['X-Tenant' => 'other-tenant'])
             ->assertStatus(422)
             ->assertJsonValidationErrors('database_scope');
+    }
+
+    public function test_x_tenant_switches_only_for_a_member_and_tenancy_is_ended(): void
+    {
+        config(['database.connections.tenant_conn' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
+        $tenancy = new FakeTenancy();
+        $this->app->instance('Stancl\\Tenancy\\Tenancy', $tenancy);
+
+        // A user of tenant "a" cannot reach tenant "b": rejected before initialization.
+        $this->actingAs(new GenericUser(['id' => 1, 'tenant_id' => 'a']), 'api')
+            ->getJson('/api/nothing-here', ['X-Tenant' => 'b'])
+            ->assertStatus(403);
+        $this->assertSame([], $tenancy->initializedWith);
+
+        // Own tenant: initialized for the request, ended afterwards.
+        $this->actingAs(new GenericUser(['id' => 1, 'tenant_id' => 'a']), 'api')
+            ->getJson('/api/nothing-here', ['X-Tenant' => 'a'])
+            ->assertStatus(404);
+        $this->assertSame(['a'], $tenancy->initializedWith);
+        $this->assertFalse($tenancy->initialized);
+        $this->assertSame(1, $tenancy->ended);
+    }
+
+    public function test_catch_all_route_authenticates_before_any_lookup(): void
+    {
+        \Illuminate\Support\Facades\Schema::drop('api_configs');
+
+        // Would hit the missing table (500) if the lookup ran before auth.
+        $this->getJson('/api/some/unknown/path')->assertStatus(401);
+        $this->postJson('/api/form-builder')->assertStatus(401);
+    }
+
+    public function test_numeric_data_source_id_reaches_the_show_route(): void
+    {
+        $source = $this->makeDataSource('show-me', 'select 1 as a');
+
+        $this->actAs()->getJson('/api/data-source/' . $source->id)->assertStatus(403);
+        $this->actAs(['FormBuilder.DataSources.View'])->getJson('/api/data-source/' . $source->id)
+            ->assertOk()->assertJsonPath('name', 'show-me');
     }
 
     // --- Raw SQL guard --------------------------------------------------------
@@ -369,6 +406,10 @@ class SecurityTest extends TestCase
             'http://127.0.0.1/x', 'http://10.1.2.3/x', 'http://172.20.0.1/x', 'http://192.168.1.1/x',
             'http://169.254.169.254/latest/meta-data', 'http://[::1]/x', 'http://[fd00::1]/x',
             'http://[fe80::1]/x', 'http://[::ffff:127.0.0.1]/x', 'ftp://example.com/x',
+            // IPv6 forms embedding blocked IPv4 addresses, and extra reserved IPv4 ranges.
+            'http://[::ffff:7f00:1]/x', 'http://[::ffff:a9fe:a9fe]/x', 'http://[64:ff9b::a9fe:a9fe]/x',
+            'http://[2002:7f00:1::]/x', 'http://[::127.0.0.1]/x', 'http://[::]/x',
+            'http://198.18.0.1/x', 'http://224.0.0.1/x', 'http://240.0.0.1/x',
         ] as $url) {
             $this->postJson('/api/table-builder/custom-api/test', [
                 'api_config' => ['type' => 'external', 'method' => 'GET', 'url' => $url],
@@ -404,6 +445,52 @@ class SecurityTest extends TestCase
         $this->assertMatchesRegularExpression('/error id: [0-9a-f-]{36}/', $body);
     }
 
+    public function test_table_name_runtime_variables_must_be_identifiers(): void
+    {
+        $service = $this->capturingService([
+            'auth.name' => ['string', 'x; drop table users'],
+            'tenant.suffix' => ['identifier', 'acme'],
+        ]);
+
+        $bad = $this->customSource('');
+        $bad->use_custom_query = 0;
+        $bad->table_name = 'orders_{{ auth.name }}';
+        $bad->columns = ['id'];
+        $this->assertSame(422, $service->executeForDataSource(Request::create('/x'), $bad, 'tn1')->getStatusCode());
+        $this->assertSame('', $service->captured);
+
+        // Identifier-typed variables are inlined (columns are quoted per driver later).
+        $resolve = fn ($v, $t = false) => $this->resolveIdentifierTemplate($v, $t);
+        $this->assertSame('orders_acme', \Closure::bind($resolve, $service, DataQueryService::class)('orders_{{ tenant.suffix }}', true));
+        $this->expectException(\InvalidArgumentException::class);
+        \Closure::bind($resolve, $service, DataQueryService::class)('{{ auth.name }}');
+    }
+
+    public function test_request_values_are_not_runtime_parsed(): void
+    {
+        $service = $this->capturingService(['app.secret' => ['string', 's3cr3t']]);
+
+        $service->executeForDataSource(
+            Request::create('/x', 'GET', ['v' => '{{ app.secret }}']),
+            $this->customSource('select :v as a', [['name' => 'v', 'type' => 'string', 'required' => true]]),
+            'np'
+        );
+
+        $this->assertSame(['{{ app.secret }}'], $service->bindings);
+    }
+
+    public function test_statement_timeout_is_applied_to_the_query_connection(): void
+    {
+        $db = $this->createMock(\Illuminate\Database\Connection::class);
+        $db->method('getPdo')->willReturn(new \PDO('sqlite::memory:'));
+        $db->method('getDriverName')->willReturn('pgsql');
+        $db->expects($this->once())->method('statement')->with('SET statement_timeout = 15000');
+
+        \ESolution\DataSources\Support\DatabaseConnection::applyStatementTimeout($db);
+        // Applied once per PDO handle.
+        \ESolution\DataSources\Support\DatabaseConnection::applyStatementTimeout($db);
+    }
+
     protected function refreshApplicationRoutes(): void
     {
         $router = $this->app['router'];
@@ -425,5 +512,37 @@ class SideEffectHook
 
     public function handle(): void
     {
+    }
+}
+
+class FakeTenancy
+{
+    public ?object $tenant = null;
+    public bool $initialized = false;
+    public array $initializedWith = [];
+    public int $ended = 0;
+
+    public function find(string $id): ?object
+    {
+        return in_array($id, ['a', 'b'], true) ? new class ($id) {
+            public function __construct(private string $id) {}
+            public function getTenantKey(): string { return $this->id; }
+        } : null;
+    }
+
+    public function initialize(string $id): void
+    {
+        $this->tenant = $this->find($id);
+        $this->initialized = true;
+        $this->initializedWith[] = $id;
+        \Illuminate\Support\Facades\DB::setDefaultConnection('tenant_conn');
+    }
+
+    public function end(): void
+    {
+        $this->tenant = null;
+        $this->initialized = false;
+        $this->ended++;
+        \Illuminate\Support\Facades\DB::setDefaultConnection('testing');
     }
 }

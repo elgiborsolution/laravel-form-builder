@@ -82,9 +82,9 @@ class DataQueryService
                 'use_custom_query' => (bool) $dataSource->use_custom_query,
                 'use_soft_delete' => (bool) $dataSource->use_soft_delete,
                 'custom_query' => $dataSource->custom_query,
-                'table_name' => $this->parseRuntimeValue($dataSource->table_name),
+                'table_name' => $this->resolveIdentifierTemplate($dataSource->table_name, true),
                 'columns' => $this->normalizeColumns($dataSource->columns),
-                'debug_index_table' => $this->parseRuntimeValue($dataSource->table_name),
+                'debug_index_table' => $this->resolveIdentifierTemplate($dataSource->table_name, true),
                 'response_type' => $this->normalizeResponseType($dataSource->response_type ?? 'array'),
                 'custom_parameters' => $this->syncCustomParameters(
                     $this->normalizeCustomParameters($dataSource->custom_parameters ?? []),
@@ -178,7 +178,7 @@ class DataQueryService
 
             if (!empty($definition['table_name'])) {
                 try {
-                    $definition['table_name'] = $this->ensureStringQuery($this->parseRuntimeValue($definition['table_name']));
+                    $definition['table_name'] = $this->ensureStringQuery($this->resolveIdentifierTemplate($definition['table_name'], true));
                 } catch (\InvalidArgumentException $e) {
                     return response()->json(['error' => $e->getMessage(), 'message' => $e->getMessage()], 422);
                 }
@@ -187,7 +187,7 @@ class DataQueryService
             if (!empty($definition['columns']) && is_array($definition['columns'])) {
                 try {
                     foreach ($definition['columns'] as $key => $column) {
-                        $definition['columns'][$key] = $this->ensureStringQuery($this->parseRuntimeValue($column));
+                        $definition['columns'][$key] = $this->ensureStringQuery($this->resolveIdentifierTemplate($column));
                     }
                 } catch (\InvalidArgumentException $e) {
                     return response()->json(['error' => $e->getMessage(), 'message' => $e->getMessage()], 422);
@@ -218,8 +218,8 @@ class DataQueryService
             }
 
                 $operator = $this->normalizeFilterOperator((string) ($parameter['operator'] ?? '='));
+                // Defaults were runtime-parsed when the definition was built; request input is never parsed.
                 $rawValue = $this->resolveFilterValue($request, $field, $parameter['default']);
-                $rawValue = $this->parseRuntimeValue($rawValue);
             if ($rawValue === null || $rawValue === '') {
                 if (($parameter['required'] ?? false) === true) {
                     return response()->json([
@@ -612,15 +612,15 @@ class DataQueryService
 
         $value = $this->resolveRequestValue($request, $name);
 
+        // Only the admin-defined default may contain {{ runtime }} tokens; request input never is parsed.
         if (($value === null || $value === '') && array_key_exists('default', $definition)) {
-            $value = $definition['default'];
+            $value = $this->parseRuntimeValue($definition['default']);
         }
 
         if (($value === null || $value === '') && ! empty($definition['required'])) {
             throw new \InvalidArgumentException("Custom parameter \"{$name}\" is required.");
         }
 
-        $value = $this->parseRuntimeValue($value);
         return $this->formatCustomParameterValue($definition['type'] ?? 'string', $value);
     }
 
@@ -1109,12 +1109,16 @@ class DataQueryService
 
         return match ($operator) {
             '=', '!=', '>', '<', '>=', '<=' => ' AND ' . $column . ' ' . $operator . ' ' . $this->bindValue($value),
-            'LIKE' => ' AND ' . $column . ' LIKE ' . $this->bindValue('%' . (string) $value . '%'),
-            'NOT LIKE' => ' AND ' . $column . ' NOT LIKE ' . $this->bindValue('%' . (string) $value . '%'),
-            'ILIKE' => ' AND ' . $column . ' ILIKE ' . $this->bindValue('%' . (string) $value . '%'),
-            'NOT ILIKE' => ' AND ' . $column . ' NOT ILIKE ' . $this->bindValue('%' . (string) $value . '%'),
+            'LIKE', 'NOT LIKE', 'ILIKE', 'NOT ILIKE' => ' AND ' . $column . ' ' . $operator . ' '
+                . $this->bindValue('%' . $this->escapeLike((string) $value) . '%') . " ESCAPE '!'",
             default => ' AND ' . $column . ' = ' . $this->bindValue($value),
         };
+    }
+
+    /** Treat %, _ (and the escape char) in user input literally; pairs with ESCAPE '!'. */
+    protected function escapeLike(string $value): string
+    {
+        return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value);
     }
 
     /**
@@ -1631,6 +1635,34 @@ class DataQueryService
         }
 
         return $normalized;
+    }
+
+    /**
+     * Resolve {{ runtime }} tokens inside a table/column name. Only variables registered
+     * as "identifier" (identifier-shaped) or integer values may be inlined; a resolved
+     * table name must be a plain (optionally schema-qualified) identifier.
+     */
+    protected function resolveIdentifierTemplate(mixed $value, bool $isTable = false): mixed
+    {
+        if (! is_string($value) || ! str_contains($value, '{{')) {
+            return $value;
+        }
+
+        $resolved = preg_replace_callback('/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/', function (array $matches): string {
+            [$isIdentifier, $resolved] = $this->runtimeVariableParser->resolveForSql($matches[1]);
+
+            if ($isIdentifier || is_int($resolved)) {
+                return (string) $resolved;
+            }
+
+            throw new \InvalidArgumentException("Runtime variable \"{$matches[1]}\" must be registered as an identifier to be used in a table or column name.");
+        }, $value) ?? $value;
+
+        if ($isTable && preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/', $resolved) !== 1) {
+            throw new \InvalidArgumentException('Resolved table name is not a valid identifier.');
+        }
+
+        return $resolved;
     }
 
     protected function parseRuntimeValue(mixed $value): mixed

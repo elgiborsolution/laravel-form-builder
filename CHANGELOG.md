@@ -31,9 +31,19 @@ All notable changes to this project are documented here. Format follows
 - Runtime query logs no longer include request bodies or SQL values.
 - Form Builder requests reaching the dynamic fallback route get the same auth + permission
   checks as the management routes.
+- SSRF guard parses addresses with `inet_pton`, checks IPv4 embedded in IPv6
+  (mapped/compatible/NAT64/6to4) and blocks reserved/multicast ranges via `IpUtils`.
+- Catch-all dynamic route moved inside the dynamic auth middleware group; tenant routes no
+  longer use stancl's request-data initializer; tenant scope uses the request's guard.
+- SQL deny-list also scans comment-stripped SQL; `pg_advisory*` and `pg_file_*` denied;
+  statement timeout on `query_connection` (`datasources.query_timeout`, default 15s).
+- `table_name` / `columns` runtime variables must be `identifier`-typed; request values are
+  never runtime-expanded; `LIKE` wildcards escaped.
+- `allow_hook_generation` defaults to `false`; numeric `GET data-source/{id}` hits the
+  permission-checked show route.
 
 ### Added
-- `datasources.permissions`, `datasources.query_connection`, `datasources.tenancy.user_tenant_attribute`, `datasources.allow_hook_generation`,
+- `datasources.permissions`, `datasources.query_connection`, `datasources.query_timeout`, `datasources.tenancy.user_tenant_attribute`, `datasources.allow_hook_generation`,
   `datasources.upload_storage.default_allowed_extensions`, `datasources.custom_api`, `datasources.routes.tenant.middleware`.
 - `datasources.record_id` request attribute for ownership checks in before-execute hooks.
 - Testbench/PHPUnit test setup (`composer test`), feature tests for the above, GitHub Actions CI.

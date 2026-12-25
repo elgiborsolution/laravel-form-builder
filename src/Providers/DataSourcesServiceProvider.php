@@ -21,7 +21,6 @@ use ESolution\DataSources\Support\DatabaseMetadataProvider;
 use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
-use Stancl\Tenancy\Middleware\InitializeTenancyByRequestData;
 
 class DataSourcesServiceProvider extends ServiceProvider
 {
@@ -109,7 +108,9 @@ class DataSourcesServiceProvider extends ServiceProvider
                 Route::get('data-source/{id}/{routePath}', [DataSourceController::class, 'executeQuery'])
                     ->where('routePath', '.+')
                     ->name('management.data-source.route');
+                // Non-numeric only, so GET data-source/{numeric id} reaches the resource show route.
                 Route::get('data-source/{id}', [DataSourceController::class, 'executeQuery'])
+                    ->where('id', '.*[^0-9].*')
                     ->name('management.data-source.api');
                 Route::post('data-source/export', [DataSourceController::class, 'export'])
                     ->middleware($this->can('data_sources_view'))
@@ -238,18 +239,15 @@ class DataSourcesServiceProvider extends ServiceProvider
             return;
         }
 
-        $middlewareClass = config(
-            'datasources.routes.tenant.initialize_middleware',
-            InitializeTenancyByRequestData::class
-        );
-
-        if (! class_exists($middlewareClass)) {
+        if (! class_exists(\Stancl\Tenancy\Tenancy::class)) {
             return;
         }
 
+        // No stancl InitializeTenancyByRequestData here: the tenant is selected
+        // after auth through DataSourceConnectionScope (authorization check).
         $middleware = array_values(array_filter(array_merge(
             config('datasources.routes.tenant.middleware', ['api', 'auth:api']),
-            [$middlewareClass]
+            [ForceDatabaseConnection::class]
         )));
 
         Route::middleware($middleware)
@@ -273,7 +271,9 @@ class DataSourcesServiceProvider extends ServiceProvider
                 Route::get('data-source-tenant/{id}/{routePath}', [DataSourceController::class, 'executeQuery'])
                     ->where('routePath', '.+')
                     ->name('data-source-tenant.route');
+                // Non-numeric only, so GET data-source-tenant/{numeric id} reaches the resource show route.
                 Route::get('data-source-tenant/{id}', [DataSourceController::class, 'executeQuery'])
+                    ->where('id', '.*[^0-9].*')
                     ->name('data-source-tenant.api');
                 $this->resource('data-source-tenant', DataSourceController::class, 'data-source-tenant', 'data_sources');
             });
@@ -281,13 +281,13 @@ class DataSourcesServiceProvider extends ServiceProvider
 
     protected function registerDynamicRoutes(): void
     {
+        // Everything here, including the catch-all dispatcher, runs behind the
+        // dynamic middleware (auth by default) before any lookup or tenant switch.
         Route::prefix($this->buildPrefix(config('datasources.routes.dynamic.prefix')))
             ->as(config('datasources.routes.name', 'datasources.') . 'dynamic.')
+            ->middleware(array_values(array_filter(config('datasources.routes.dynamic.middleware', ['api', 'auth:api']))))
             ->group(function (): void {
-                Route::middleware(array_values(array_filter(array_merge(
-                    config('datasources.routes.dynamic.middleware', ['api', 'auth:api']),
-                    [ForceDatabaseConnection::class]
-                ))))
+                Route::middleware([ForceDatabaseConnection::class])
                     ->group(function (): void {
                         // Keep Import Builder routes ahead of the generic API
                         // dispatcher below. The fixed /import suffix makes a

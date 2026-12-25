@@ -155,6 +155,9 @@ return [
     */
     'query_connection' => env('LARAVEL_FORM_BUILDER_QUERY_CONNECTION'),
 
+    // Statement timeout (seconds) applied to query_connection; 0 disables.
+    'query_timeout' => (int) env('LARAVEL_FORM_BUILDER_QUERY_TIMEOUT', 15),
+
     /*
     |--------------------------------------------------------------------------
     | Table Builder custom API (outbound HTTP)
@@ -176,9 +179,9 @@ return [
     |--------------------------------------------------------------------------
     |
     | Builders can write hook/listener PHP stubs into app/ and run artisan from
-    | an HTTP request. Disabled in production by default; also requires the
-    | `hooks_create` permission.
+    | an HTTP request. Disabled by default (enable only in local development);
+    | also requires the `hooks_create` permission.
     |
     */
-    'allow_hook_generation' => (bool) env('LARAVEL_FORM_BUILDER_ALLOW_HOOK_GENERATION', env('APP_ENV', 'production') !== 'production'),
+    'allow_hook_generation' => (bool) env('LARAVEL_FORM_BUILDER_ALLOW_HOOK_GENERATION', false),
 ];
