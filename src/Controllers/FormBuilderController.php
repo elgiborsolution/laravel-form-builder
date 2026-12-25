@@ -1,6 +1,7 @@
 <?php
 namespace ESolution\DataSources\Controllers;
 
+use ESolution\DataSources\Support\SafeError;
 use App\Http\Controllers\Controller;
 use ESolution\DataSources\Http\Requests\FormBuilderStatusRequest;
 use ESolution\DataSources\Http\Requests\FormBuilderStoreRequest;
@@ -419,7 +420,7 @@ class FormBuilderController extends Controller
             return response()->json([
                 'status' => 500,
                 'message' => 'Failed to import form builders.',
-                'error' => $exception->getMessage(),
+                'error' => SafeError::message($exception),
             ], 500);
         }
 

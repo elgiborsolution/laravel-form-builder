@@ -1,6 +1,7 @@
 <?php
 namespace ESolution\DataSources\Controllers;
 
+use ESolution\DataSources\Support\SafeError;
 use ESolution\DataSources\Contracts\AfterExecuteHookInterface;
 use ESolution\DataSources\Contracts\DataSourceBeforeExecuteHookInterface;
 use ESolution\DataSources\Exceptions\ApiHookException;
@@ -337,7 +338,7 @@ class DataSourceController extends Controller
           $summary['failed']++;
           $errors[] = [
             'row' => $rowNumber,
-            'message' => $exception->getMessage(),
+            'message' => SafeError::message($exception),
           ];
           throw $exception;
         }
@@ -354,7 +355,7 @@ class DataSourceController extends Controller
 
       return response()->json([
         'message' => 'Import failed',
-        'error' => $exception->getMessage(),
+        'error' => SafeError::message($exception),
       ], 500);
     }
 

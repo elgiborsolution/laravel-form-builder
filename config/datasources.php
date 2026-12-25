@@ -157,6 +157,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Table Builder custom API (outbound HTTP)
+    |--------------------------------------------------------------------------
+    |
+    | External custom API URLs may not resolve to private, loopback, link-local
+    | or metadata addresses unless the host is listed in allowed_hosts.
+    | Redirects are not followed.
+    |
+    */
+    'custom_api' => [
+        'allowed_hosts' => array_filter(explode(',', (string) env('LARAVEL_FORM_BUILDER_CUSTOM_API_ALLOWED_HOSTS', ''))),
+        'timeout' => 20,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Hook class generation
     |--------------------------------------------------------------------------
     |

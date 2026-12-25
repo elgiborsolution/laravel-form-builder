@@ -34,6 +34,9 @@ class DataQueryService
     protected bool $forceDisableCacheForDataSource = true;
     protected ?string $executionConnectionName = null;
 
+    /** @var array<int, mixed> positional bindings for the query being built */
+    protected array $queryBindings = [];
+
     public function __construct(
         protected DynamicVariableParser $runtimeVariableParser,
         protected ?ExecutionConnectionResolver $executionConnectionResolver = null,
@@ -78,14 +81,14 @@ class DataQueryService
                 })->all(),
                 'use_custom_query' => (bool) $dataSource->use_custom_query,
                 'use_soft_delete' => (bool) $dataSource->use_soft_delete,
-                'custom_query' => $this->parseRuntimeValue($dataSource->custom_query),
+                'custom_query' => $dataSource->custom_query,
                 'table_name' => $this->parseRuntimeValue($dataSource->table_name),
                 'columns' => $this->normalizeColumns($dataSource->columns),
                 'debug_index_table' => $this->parseRuntimeValue($dataSource->table_name),
                 'response_type' => $this->normalizeResponseType($dataSource->response_type ?? 'array'),
                 'custom_parameters' => $this->syncCustomParameters(
                     $this->normalizeCustomParameters($dataSource->custom_parameters ?? []),
-                    (string) $this->parseRuntimeValue($dataSource->custom_query)
+                    (string) $dataSource->custom_query
                 ),
             ];
 
@@ -134,6 +137,8 @@ class DataQueryService
     public function execute(Request $request, array $definition, ?DataSource $dataSource = null): JsonResponse
     {
         $previousExecutionConnectionName = $this->executionConnectionName;
+        $previousBindings = $this->queryBindings;
+        $this->queryBindings = [];
         $this->executionConnectionName = $this->normalizeConnectionName($definition['connection_name'] ?? $this->resolveExecutionConnectionName($request));
 
         try {
@@ -159,7 +164,7 @@ class DataQueryService
                     $definition['custom_query'] = $this->ensureStringQuery(
                         $this->applyQueryPlaceholders(
                             $this->applyConditionalBlocks(
-                                (string) $this->parseRuntimeValue($definition['custom_query']),
+                                (string) $definition['custom_query'],
                                 $request
                             ),
                             $request,
@@ -249,7 +254,7 @@ class DataQueryService
             }
 
             $cacheKey = $this->cachePrefixForExecution($definition['identifier'] . '_query_' . md5(
-            $query . '|' . $queryCount . '|' . json_encode($appliedFilters) . '|' . ($request->page ?? '0') . '|' . ($request->per_page ?? '0')
+            $query . '|' . $queryCount . '|' . json_encode($this->queryBindings) . '|' . json_encode($appliedFilters) . '|' . ($request->page ?? '0') . '|' . ($request->per_page ?? '0')
             ));
 
             if ($this->debugAllowed($request)) {
@@ -292,6 +297,7 @@ class DataQueryService
             return response()->json(['error' => $e->getMessage(), 'message' => $e->getMessage()], 422);
         } finally {
             $this->executionConnectionName = $previousExecutionConnectionName;
+            $this->queryBindings = $previousBindings;
         }
     }
 
@@ -516,41 +522,6 @@ class DataQueryService
     }
 
     /**
-     * Replace route-style placeholders such as {customer_id} with request values.
-     *
-     * @param string $query
-     * @param Request $request
-     * @return string
-     */
-    protected function applyRouteParameterPlaceholders(string $query, Request $request): string
-    {
-        return preg_replace_callback(
-            '/\{([a-zA-Z0-9_]+)\}/',
-            fn (array $matches): string => $this->resolveRoutePlaceholder($matches[1], $request),
-            $query
-        ) ?? $query;
-    }
-
-    /**
-     * Replace custom parameters such as :keyword using query/body values.
-     *
-     * @param string $query
-     * @param Request $request
-     * @param array<int, mixed> $customParameters
-     * @return string
-     */
-    protected function applyCustomParameterPlaceholders(string $query, Request $request, array $customParameters): string
-    {
-        $definitions = $this->assertCustomParametersDefined($query, $customParameters);
-
-        return preg_replace_callback(
-            '/(?<!:):([A-Za-z_][A-Za-z0-9_]*)\b/',
-            fn (array $matches): string => $this->resolveCustomPlaceholder($matches[1], $request, $definitions),
-            $query
-        ) ?? $query;
-    }
-
-    /**
      * Replace {route} and :custom placeholders in a single pass over the
      * template, so a substituted value is never scanned for placeholders again.
      *
@@ -560,13 +531,40 @@ class DataQueryService
     {
         $definitions = $this->assertCustomParametersDefined($query, $customParameters);
 
+        // {{ runtime }} first: it also contains a {route}-shaped token.
         return preg_replace_callback(
-            '/\{([a-zA-Z0-9_]+)\}|(?<!:):([A-Za-z_][A-Za-z0-9_]*)\b/',
-            fn (array $matches): string => isset($matches[2]) && $matches[2] !== ''
-                ? $this->resolveCustomPlaceholder($matches[2], $request, $definitions)
-                : $this->resolveRoutePlaceholder($matches[1], $request),
+            '/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}|\{([a-zA-Z0-9_]+)\}|(?<!:):([A-Za-z_][A-Za-z0-9_]*)\b/',
+            function (array $matches) use ($request, $definitions): string {
+                if (($matches[1] ?? '') !== '') {
+                    [$isIdentifier, $value] = $this->runtimeVariableParser->resolveForSql($matches[1]);
+
+                    return $isIdentifier ? $value : $this->bindValue($value);
+                }
+
+                return ($matches[3] ?? '') !== ''
+                    ? $this->bindValue($this->resolveCustomPlaceholderValue($matches[3], $request, $definitions))
+                    : $this->bindValue($this->resolveRoutePlaceholderValue($matches[2], $request));
+            },
             $query
         ) ?? $query;
+    }
+
+    /**
+     * Register a positional binding and return its marker.
+     */
+    protected function bindValue(mixed $value): string
+    {
+        if (is_bool($value)) {
+            $value = (int) $value;
+        }
+
+        if ($value !== null && ! is_scalar($value) && ! $value instanceof \Stringable) {
+            throw new \InvalidArgumentException('Query parameter values must be scalar.');
+        }
+
+        $this->queryBindings[] = $value instanceof \Stringable ? (string) $value : $value;
+
+        return '?';
     }
 
     /**
@@ -586,7 +584,7 @@ class DataQueryService
         return $definitions;
     }
 
-    protected function resolveRoutePlaceholder(string $key, Request $request): string
+    protected function resolveRoutePlaceholderValue(string $key, Request $request): mixed
     {
         $value = $request->input($key);
 
@@ -598,13 +596,13 @@ class DataQueryService
             throw new \InvalidArgumentException("Missing route parameter: {$key}");
         }
 
-        return $this->quoteSqlValue($value);
+        return $value;
     }
 
     /**
      * @param array<string, array<string, mixed>> $definitions
      */
-    protected function resolveCustomPlaceholder(string $name, Request $request, array $definitions): string
+    protected function resolveCustomPlaceholderValue(string $name, Request $request, array $definitions): mixed
     {
         $definition = $definitions[$name] ?? null;
 
@@ -623,9 +621,7 @@ class DataQueryService
         }
 
         $value = $this->parseRuntimeValue($value);
-        $value = $this->formatCustomParameterValue($definition['type'] ?? 'string', $value);
-
-        return $this->quoteSqlValue($value);
+        return $this->formatCustomParameterValue($definition['type'] ?? 'string', $value);
     }
 
     /**
@@ -889,9 +885,9 @@ class DataQueryService
             }
             if (!empty($request->page)) {
                 if (empty($queryCount)) {
-                    $count = count($connection->select($query));
+                    $count = count($connection->select($query, $this->queryBindings));
                 } else {
-                    $dataCount = $connection->select($queryCount);
+                    $dataCount = $connection->select($queryCount, $this->queryBindings);
                     $count = $dataCount[0]->aggregate;
                 }
 
@@ -902,27 +898,27 @@ class DataQueryService
                     ->resolve($this->executionConnectionName)
                     ->compilePaginatedQuery($query, (int) $start, (int) $perPage);
 
-                $data = $connection->select($query);
+                $data = $connection->select($query, $this->queryBindings);
                 $dataResult = $this->paginate($data, $count, $perPage, $request->page);
             } else {
-                $data = $connection->select($query);
+                $data = $connection->select($query, $this->queryBindings);
                 $dataResult = ['data' => $data];
             }
 
             if ($this->debugAllowed($request)) {
                 $driver = $this->databaseDriverResolver->resolve($this->executionConnectionName);
                 $explainQuery = $this->ensureStringQuery($driver->compileExplainQuery($query));
-                $dataExplain = $connection->select($explainQuery);
+                $dataExplain = $connection->select($explainQuery, $this->queryBindings);
 
                 if (!empty($definition['use_custom_query'])) {
-                    $custom = collect(['data_index' => [], 'data_explain' => $dataExplain, 'query_sql' => $query]);
+                    $custom = collect(['data_index' => [], 'data_explain' => $dataExplain, 'query_sql' => $query, 'query_bindings' => $this->queryBindings]);
                     $dataResult = $custom->merge($dataResult);
                 } else {
                     $dataIndex = $this->databaseMetadataProvider->listIndexes(
                         (string) $definition['debug_index_table'],
                         $this->executionConnectionName
                     );
-                    $custom = collect(['data_index' => $dataIndex, 'data_explain' => $dataExplain, 'query_sql' => $query]);
+                    $custom = collect(['data_index' => $dataIndex, 'data_explain' => $dataExplain, 'query_sql' => $query, 'query_bindings' => $this->queryBindings]);
                     $dataResult = $custom->merge($dataResult);
                 }
             }
@@ -1112,12 +1108,12 @@ class DataQueryService
         $operator = $driver->normalizeLikeOperator($this->normalizeFilterOperator($operator));
 
         return match ($operator) {
-            '=', '!=', '>', '<', '>=', '<=' => ' AND ' . $column . ' ' . $operator . ' ' . $this->quoteSqlValue($value),
-            'LIKE' => ' AND ' . $column . ' LIKE ' . $this->quoteSqlValue('%' . (string) $value . '%'),
-            'NOT LIKE' => ' AND ' . $column . ' NOT LIKE ' . $this->quoteSqlValue('%' . (string) $value . '%'),
-            'ILIKE' => ' AND ' . $column . ' ILIKE ' . $this->quoteSqlValue('%' . (string) $value . '%'),
-            'NOT ILIKE' => ' AND ' . $column . ' NOT ILIKE ' . $this->quoteSqlValue('%' . (string) $value . '%'),
-            default => ' AND ' . $column . ' = ' . $this->quoteSqlValue($value),
+            '=', '!=', '>', '<', '>=', '<=' => ' AND ' . $column . ' ' . $operator . ' ' . $this->bindValue($value),
+            'LIKE' => ' AND ' . $column . ' LIKE ' . $this->bindValue('%' . (string) $value . '%'),
+            'NOT LIKE' => ' AND ' . $column . ' NOT LIKE ' . $this->bindValue('%' . (string) $value . '%'),
+            'ILIKE' => ' AND ' . $column . ' ILIKE ' . $this->bindValue('%' . (string) $value . '%'),
+            'NOT ILIKE' => ' AND ' . $column . ' NOT ILIKE ' . $this->bindValue('%' . (string) $value . '%'),
+            default => ' AND ' . $column . ' = ' . $this->bindValue($value),
         };
     }
 
@@ -1136,35 +1132,6 @@ class DataQueryService
         }
 
         return $operator;
-    }
-
-    /**
-     * Quote a SQL literal value using the active package connection.
-     *
-     * @param mixed $value
-     * @return string
-     */
-    protected function quoteSqlValue(mixed $value): string
-    {
-        if ($value === null) {
-            return 'NULL';
-        }
-
-        if (is_bool($value)) {
-            return $value ? '1' : '0';
-        }
-
-        if (is_int($value) || is_float($value)) {
-            return (string) $value;
-        }
-
-        if (! is_scalar($value) && ! $value instanceof \Stringable) {
-            throw new \InvalidArgumentException('Query parameter values must be scalar.');
-        }
-
-        $quoted = DatabaseConnection::connection($this->executionConnectionName)->getPdo()->quote((string) $value);
-
-        return $quoted !== false ? $quoted : "'" . str_replace("'", "''", (string) $value) . "'";
     }
 
     /**

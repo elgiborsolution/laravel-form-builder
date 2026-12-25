@@ -186,33 +186,87 @@ class SecurityTest extends TestCase
 
     public function test_substituted_values_are_not_rescanned_for_placeholders(): void
     {
-        $service = new class (app(\ESolution\DataSources\Services\Runtime\DynamicVariableParser::class)) extends DataQueryService {
-            public string $captured = '';
-
-            protected function runQueryDirectly(mixed $queryCount, mixed $query, Request $request, array $definition): array|\Illuminate\Pagination\LengthAwarePaginator|\Illuminate\Support\Collection
-            {
-                $this->captured = (string) $query;
-
-                return ['data' => []];
-            }
-        };
-
-        $dataSource = new DataSource();
-        $dataSource->use_custom_query = 1;
-        $dataSource->custom_query = 'select * from t where a = {a} and b = :b';
-        $dataSource->table_name = '';
-        $dataSource->columns = [];
-        $dataSource->custom_parameters = [['name' => 'b', 'type' => 'string', 'required' => false]];
-        $dataSource->setRelation('parameters', collect());
-        $dataSource->setRelation('hooks', collect());
+        $service = $this->capturingService();
+        $dataSource = $this->customSource('select * from t where a = {a} and b = :b', [['name' => 'b', 'type' => 'string', 'required' => false]]);
 
         $request = Request::create('/x', 'GET', ['a' => "x' :b --", 'b' => "y') or 1=1 --"]);
         $service->executeForDataSource($request, $dataSource, 'inj');
 
-        $this->assertStringContainsString(
-            "where a = 'x'' :b --' and b = 'y'') or 1=1 --'",
-            $service->captured
-        );
+        $this->assertStringContainsString('where a = ? and b = ?', $service->captured);
+        $this->assertSame(["x' :b --", "y') or 1=1 --"], $service->bindings);
+    }
+
+    public function test_bound_values_round_trip_through_the_database(): void
+    {
+        DataSource::query()->forceCreate([
+            'name' => 'bind-test', 'table_name' => '', 'use_custom_query' => true, 'columns' => [],
+            'custom_query' => 'select :v as a', 'custom_parameters' => [['name' => 'v', 'type' => 'string', 'required' => true]],
+        ]);
+
+        $this->actAs()->getJson('/api/bind-test?v=' . urlencode("x' or '1'='1"))
+            ->assertOk()->assertJsonPath('data.0.a', "x' or '1'='1");
+    }
+
+    public function test_runtime_variables_are_bound_unless_registered_identifiers(): void
+    {
+        $service = $this->capturingService([
+            'auth.name' => ['string', "x' OR '1'='1"],
+            'tenant.table' => ['identifier', 'invoices_10'],
+            'tenant.bad' => ['identifier', 'invoices; drop table users'],
+        ]);
+
+        $service->executeForDataSource(Request::create('/x'), $this->customSource(
+            'select * from {{ tenant.table }} where name = {{ auth.name }} and note = {{ tenant.bad }}'
+        ), 'rt');
+
+        $this->assertStringContainsString('select * from invoices_10 where name = ? and note = ?', $service->captured);
+        $this->assertSame(["x' OR '1'='1", 'invoices; drop table users'], $service->bindings);
+    }
+
+    /**
+     * @param array<string, array{0: string, 1: mixed}> $variables
+     */
+    protected function capturingService(array $variables = []): DataQueryService
+    {
+        $registry = new class ($variables) implements \ESolution\DataSources\Contracts\RuntimeVariableRegistryInterface {
+            public function __construct(private array $variables) {}
+            public function all(): array { return array_map(fn ($k) => $this->get($k), array_keys($this->variables)); }
+            public function has(string $key): bool { return isset($this->variables[$key]); }
+            public function get(string $key): ?\ESolution\DataSources\Runtime\RuntimeVariableDefinition
+            {
+                return isset($this->variables[$key])
+                    ? \ESolution\DataSources\Runtime\RuntimeVariableDefinition::make($key, $this->variables[$key][0], fn () => $this->variables[$key][1])
+                    : null;
+            }
+            public function resolve(string $key): mixed { return $this->variables[$key][1]; }
+        };
+
+        return new class (new \ESolution\DataSources\Services\Runtime\DynamicVariableParser($registry)) extends DataQueryService {
+            public string $captured = '';
+            public array $bindings = [];
+
+            protected function runQueryDirectly(mixed $queryCount, mixed $query, Request $request, array $definition): array|\Illuminate\Pagination\LengthAwarePaginator|\Illuminate\Support\Collection
+            {
+                $this->captured = (string) $query;
+                $this->bindings = $this->queryBindings;
+
+                return ['data' => []];
+            }
+        };
+    }
+
+    protected function customSource(string $sql, array $customParameters = []): DataSource
+    {
+        $dataSource = new DataSource();
+        $dataSource->use_custom_query = 1;
+        $dataSource->custom_query = $sql;
+        $dataSource->table_name = '';
+        $dataSource->columns = [];
+        $dataSource->custom_parameters = $customParameters;
+        $dataSource->setRelation('parameters', collect());
+        $dataSource->setRelation('hooks', collect());
+
+        return $dataSource;
     }
 
     // --- Debug output ---------------------------------------------------------
@@ -302,6 +356,52 @@ class SecurityTest extends TestCase
         $this->actAs();
         $this->expectException(AuthorizationException::class);
         HookGeneration::authorize();
+    }
+
+    // --- Custom API SSRF -------------------------------------------------------
+
+    public function test_custom_api_blocks_private_and_metadata_hosts(): void
+    {
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response([['id' => 1]])]);
+        $this->actAs(['FormBuilder.Tables.Run']);
+
+        foreach ([
+            'http://127.0.0.1/x', 'http://10.1.2.3/x', 'http://172.20.0.1/x', 'http://192.168.1.1/x',
+            'http://169.254.169.254/latest/meta-data', 'http://[::1]/x', 'http://[fd00::1]/x',
+            'http://[fe80::1]/x', 'http://[::ffff:127.0.0.1]/x', 'ftp://example.com/x',
+        ] as $url) {
+            $this->postJson('/api/table-builder/custom-api/test', [
+                'api_config' => ['type' => 'external', 'method' => 'GET', 'url' => $url],
+            ])->assertStatus(422);
+        }
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+
+        // Public IPs and allow-listed internal hosts still work.
+        $this->postJson('/api/table-builder/custom-api/test', [
+            'api_config' => ['type' => 'external', 'method' => 'GET', 'url' => 'http://93.184.215.14/items'],
+        ])->assertOk();
+        config(['datasources.custom_api.allowed_hosts' => ['10.1.2.3']]);
+        $this->postJson('/api/table-builder/custom-api/test', [
+            'api_config' => ['type' => 'external', 'method' => 'GET', 'url' => 'http://10.1.2.3/items'],
+        ])->assertOk();
+    }
+
+    // --- Error text -------------------------------------------------------------
+
+    public function test_admin_endpoint_hides_database_errors_behind_an_error_id(): void
+    {
+        $this->actAs(['FormBuilder.DataSources.Create']);
+        \Illuminate\Support\Facades\Schema::rename('data_sources', 'data_sources_gone');
+
+        $response = $this->postJson('/api/data-source/import', ['rows' => [[
+            'name' => 'imp', 'table_name' => 'items', 'use_custom_query' => false, 'columns' => ['id'],
+            'parameters' => [['param_name' => 'id', 'param_type' => 'integer']],
+        ]]]);
+
+        $body = (string) $response->getContent();
+        $this->assertStringNotContainsString('SQLSTATE', $body);
+        $this->assertStringNotContainsString('no such table', $body);
+        $this->assertMatchesRegularExpression('/error id: [0-9a-f-]{36}/', $body);
     }
 
     protected function refreshApplicationRoutes(): void

@@ -106,7 +106,11 @@ class CustomQueryService
             throw new \InvalidArgumentException($violation);
         }
 
-        $query = $this->runtimeVariableParser->parse($query);
+        // Same rule as runtime: only registered identifiers are inlined; values get a dummy literal.
+        $query = $this->runtimeVariableParser->parseSql(
+            $query,
+            static fn (mixed $value): string => is_int($value) || is_float($value) ? (string) $value : "'1'"
+        );
         $query = $this->replaceRoutePlaceholders((string) $query);
         $syncedCustomParameters = $this->syncCustomParameters($customParameters, (string) $query);
         $query = $this->applyConditionalBlocks((string) $query, []);

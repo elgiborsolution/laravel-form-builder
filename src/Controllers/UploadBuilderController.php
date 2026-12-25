@@ -2,6 +2,7 @@
 
 namespace ESolution\DataSources\Controllers;
 
+use ESolution\DataSources\Support\SafeError;
 use App\Http\Controllers\Controller;
 use ESolution\DataSources\Http\Requests\UploadBuilderStatusRequest;
 use ESolution\DataSources\Http\Requests\UploadBuilderStoreRequest;
@@ -148,7 +149,7 @@ class UploadBuilderController extends Controller
 
             return response()->json([
                 'message' => 'Failed to import upload configurations.',
-                'error' => $exception->getMessage(),
+                'error' => SafeError::message($exception),
             ], 422);
         }
 
@@ -578,7 +579,7 @@ class UploadBuilderController extends Controller
                 'error' => [
                     'file_name' => $fileName,
                     'row' => $rowNumber,
-                    'message' => $exception->getMessage(),
+                    'message' => SafeError::message($exception),
                 ],
             ];
         }

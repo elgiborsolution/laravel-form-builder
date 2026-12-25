@@ -2,6 +2,7 @@
 
 namespace ESolution\DataSources\Controllers;
 
+use ESolution\DataSources\Support\SafeError;
 use App\Http\Controllers\Controller;
 use ESolution\DataSources\Models\ImportConfig;
 use ESolution\DataSources\Models\ImportTable;
@@ -129,7 +130,7 @@ class ImportBuilderController extends Controller
             return $this->importValidationResponse($exception);
         } catch (Throwable $exception) {
             report($exception);
-            return $this->importResponse(false, 'Unable to analyze the template.', ['errors' => [['message' => $exception->getMessage()]]], 500);
+            return $this->importResponse(false, 'Unable to analyze the template.', ['errors' => [['message' => SafeError::message($exception)]]], 500);
         }
 
         return $this->importResponse(true, 'Template preview generated successfully.', $analysis['metadata']);
@@ -315,7 +316,7 @@ class ImportBuilderController extends Controller
             return $this->importValidationResponse($exception);
         } catch (Throwable $exception) {
             report($exception);
-            return $this->importResponse(false, 'Import failed.', ['errors' => [['message' => $exception->getMessage()]]], 500);
+            return $this->importResponse(false, 'Import failed.', ['errors' => [['message' => SafeError::message($exception)]]], 500);
         }
 
         return $this->importResponse(true, 'Import completed successfully.', $summary);
@@ -434,7 +435,7 @@ class ImportBuilderController extends Controller
             $message = collect($errors)->flatten()->first() ?: 'The staged import is invalid.';
             return $this->importResponse(false, $message, null, 422);
         }
-        catch (Throwable $exception) { report($exception); return $this->importResponse(false, 'Import staging failed.', ['errors' => [['message' => $exception->getMessage()]]], 500); }
+        catch (Throwable $exception) { report($exception); return $this->importResponse(false, 'Import staging failed.', ['errors' => [['message' => SafeError::message($exception)]]], 500); }
     }
 
     public function temporary(Request $request, string $endpoint, string $importUuid): JsonResponse
@@ -645,7 +646,7 @@ class ImportBuilderController extends Controller
             return $this->importValidationResponse($exception);
         } catch (Throwable $exception) {
             report($exception);
-            return $this->importResponse(false, 'Import test failed.', ['errors' => [['message' => $exception->getMessage()]]], 500);
+            return $this->importResponse(false, 'Import test failed.', ['errors' => [['message' => SafeError::message($exception)]]], 500);
         }
 
         return $this->importResponse(true, 'Import test completed successfully.', $result);

@@ -136,6 +136,7 @@ class DataSourceScopeTest extends TestCase
         $this->scope = new ScopeFixtureConnection($this->tenancy);
         $parser = $this->createMock(DynamicVariableParser::class);
         $parser->method('parse')->willReturnCallback(fn ($value) => $value);
+        $parser->method('parseSql')->willReturnArgument(0);
         $driver = $this->createMock(DatabaseDriverResolver::class);
         // SQLite accepts MySQL identifier quotes, so production query execution runs unchanged.
         $driver->method('resolve')->willReturn(new MySqlDatabaseDriver());

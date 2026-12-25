@@ -1,6 +1,7 @@
 <?php
 namespace ESolution\DataSources\Controllers;
 
+use ESolution\DataSources\Support\SafeError;
 use ESolution\DataSources\Models\ApiConfig;
 use ESolution\DataSources\Contracts\BeforeExecuteHookInterface;
 use ESolution\DataSources\Exceptions\ApiHookException;
@@ -698,8 +699,8 @@ class ApiController extends Controller
       } catch (InvalidRuntimeVariableException $e) {
           return response()->json([
               'status' => 422,
-              'error' => $e->getMessage(),
-              'message' => $e->getMessage(),
+              'error' => SafeError::message($e),
+              'message' => SafeError::message($e),
           ], 422);
       }
 
@@ -1542,7 +1543,7 @@ class ApiController extends Controller
           return response()->json([
               "status" => 422,
               "data" => [],
-              "error" => $e->getMessage()
+              "error" => SafeError::message($e)
           ], 422);
       }
   }
@@ -1556,7 +1557,7 @@ class ApiController extends Controller
           // Check the raw payload first so defaults cannot hide an omitted or null lookup input.
           $this->resolveParentLookupValues($request->all(), $lookupKeys);
       } catch (\InvalidArgumentException $exception) {
-          return response()->json(['status' => 422, 'data' => [], 'error' => $exception->getMessage(), 'message' => $exception->getMessage()], 422);
+          return response()->json(['status' => 422, 'data' => [], 'error' => SafeError::message($exception), 'message' => SafeError::message($exception)], 422);
       }
 
       if ($runtimeError = $this->prepareRuntimeRequest($request, $apiConfigs->params ?? [])) {
@@ -1699,8 +1700,8 @@ class ApiController extends Controller
           return response()->json([
               'status' => 422,
               'data' => [],
-              'error' => $exception->getMessage(),
-              'message' => $exception->getMessage(),
+              'error' => SafeError::message($exception),
+              'message' => SafeError::message($exception),
           ], 422);
       }
   }
@@ -1933,7 +1934,7 @@ class ApiController extends Controller
             return response()->json([
                 "status" => 422,
                 "data" => [],
-                "error" => $e->getMessage()
+                "error" => SafeError::message($e)
             ], 422);
         }
     }
@@ -2037,7 +2038,7 @@ class ApiController extends Controller
         } catch (\Exception $e) {
             $connection->rollBack();
             \Log::error("STORE API BUILDER ERROR => " . $e->getMessage());
-            return response()->json(["status" => 422, "data" => [], "error" => $e->getMessage()], 422);
+            return response()->json(["status" => 422, "data" => [], "error" => SafeError::message($e)], 422);
         }
     }
 
@@ -2321,7 +2322,7 @@ protected function collectArrayParamNames(array $params, array &$names = [], str
         } catch (\Exception $e) {
             $connection->rollBack();
             \Log::error("STORE API BUILDER ERROR => " . $e->getMessage());
-            return response()->json(["status" => 422, "data" => [], "error" => $e->getMessage()], 422);
+            return response()->json(["status" => 422, "data" => [], "error" => SafeError::message($e)], 422);
         }
   }
 

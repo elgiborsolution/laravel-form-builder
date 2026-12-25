@@ -140,9 +140,19 @@ Requirements: PHP 8.2+, Laravel 12 or 13. `stancl/tenancy` is optional (only nee
   connection whose DB user only has `SELECT` grants; custom SQL runs there (central scope;
   tenant-scope requests keep the tenant connection). Database error text is logged and
   replaced by a generic message unless `app.debug` is on.
-- **Placeholders** (`{route}` and `:custom`) are substituted in one pass over the stored SQL,
-  values quoted by the connection, so a value can never introduce another placeholder.
-  `{{ runtime.variables }}` are inlined as-is: only reference trusted, server-side values.
+- **Bound parameters.** `{route}`, `:custom` and `{{ runtime.variables }}` in custom SQL, and
+  data source / API filters, are turned into `?` bindings in one pass over the stored SQL.
+  A runtime variable is inlined raw only when it is registered with type `identifier` and its
+  value matches `^[A-Za-z_][A-Za-z0-9_]*$` (e.g. a tenant table suffix); everything else is bound.
+  `table_name`/`columns` still accept runtime variables as identifiers.
+- **Custom API (Table Builder)** external URLs must be http(s) and may not resolve to
+  loopback/private/link-local/metadata ranges (127/8, 10/8, 172.16/12, 192.168/16, 169.254/16,
+  100.64/10, ::1, fc00::/7, fe80::/10) unless the host is in
+  `datasources.custom_api.allowed_hosts` (`LARAVEL_FORM_BUILDER_CUSTOM_API_ALLOWED_HOSTS`).
+  The vetted IP is pinned, redirects are not followed, timeouts apply.
+- **Error messages.** Database and PHP errors are never echoed: clients get
+  `An unexpected error occurred (error id: <uuid>)` and the full error is logged with that id
+  (unless `app.debug`).
 - **`isDebug=1`** (SQL + EXPLAIN, cache bypass) is honored only when `app.debug` is true
   **and** the user has `FormBuilder.DataSources.Debug`.
 - **`X-Tenant`** never initializes tenancy directly: the switch goes through
@@ -246,6 +256,10 @@ Runtime routes need authentication only (plus each config's middlewares, where y
 9. Placeholders inside quotes (`'{id}'`, `':name'`) are rejected; remove the quotes, values
    are quoted automatically.
 10. Requires Laravel 12 or 13 (dropped 10/11).
+11. `{{ runtime.variables }}` inside custom SQL are now bound values. If one is used as an
+    identifier (table/column name), register it with type `identifier`.
+12. Table Builder custom APIs pointing at internal hosts need
+    `LARAVEL_FORM_BUILDER_CUSTOM_API_ALLOWED_HOSTS`.
 
 ## Documentation
 

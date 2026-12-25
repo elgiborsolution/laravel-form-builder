@@ -13,8 +13,12 @@ All notable changes to this project are documented here. Format follows
 - Custom SQL: single `SELECT` only, `;` and a keyword/function deny-list rejected on save,
   validate/preview and at runtime; optional read-only `datasources.query_connection`;
   database error text no longer returned to clients (unless `app.debug`).
-- Placeholder substitution (`{route}`, `:custom`) is a single pass, so substituted values
-  are never re-scanned.
+- Data source / API queries use real PDO bindings: `{route}`, `:custom`, `{{ runtime }}`
+  values and filters become `?` parameters in a single pass (`PDO::quote` string building removed).
+  Runtime variables are inlined only when registered as `identifier` and identifier-shaped.
+- Table Builder custom API: SSRF guard (http/https only, private/loopback/link-local/metadata
+  ranges blocked unless allow-listed, pinned IP, no redirects, timeouts).
+- Database/PHP error text replaced by a generic message with a logged error id.
 - `isDebug` requires `app.debug` and `FormBuilder.DataSources.Debug`.
 - `X-Tenant` switches tenants only through `DataSourceConnectionScope` (authenticated user,
   deny by default unless the `datasources.select-tenant` gate, a Tenant policy or the user's
@@ -30,7 +34,7 @@ All notable changes to this project are documented here. Format follows
 
 ### Added
 - `datasources.permissions`, `datasources.query_connection`, `datasources.tenancy.user_tenant_attribute`, `datasources.allow_hook_generation`,
-  `datasources.upload_storage.default_allowed_extensions`, `datasources.routes.tenant.middleware`.
+  `datasources.upload_storage.default_allowed_extensions`, `datasources.custom_api`, `datasources.routes.tenant.middleware`.
 - `datasources.record_id` request attribute for ownership checks in before-execute hooks.
 - Testbench/PHPUnit test setup (`composer test`), feature tests for the above, GitHub Actions CI.
 
