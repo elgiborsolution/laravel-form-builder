@@ -491,6 +491,37 @@ class SecurityTest extends TestCase
         \ESolution\DataSources\Support\DatabaseConnection::applyStatementTimeout($db);
     }
 
+    public function test_import_builder_rejects_unknown_or_aliased_mapping_columns(): void
+    {
+        \Illuminate\Support\Facades\Schema::create('employees', function ($table): void {
+            $table->id();
+            $table->string('name')->nullable();
+            $table->integer('secret_salary')->nullable();
+        });
+
+        $post = fn (array $dataParams, string $code) => $this->actAs(['FormBuilder.Imports.Create'])->post('/api/import-builder', [
+            'code' => $code,
+            'name' => 'Employees',
+            'endpoint' => $code,
+            'import_mode' => 'UPSERT',
+            'template_file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('t.csv', "name\nA\n"),
+            'master_parents' => [[
+                'table_name' => 'employees',
+                'worksheet' => 'Sheet1',
+                'key_update_delete' => 'id',
+                'data_params' => $dataParams,
+            ]],
+        ], ['Accept' => 'application/json']);
+
+        foreach (['secret_salary as name', 'lower(name)', 'nope'] as $i => $column) {
+            $post([$column => ['value' => 'name']], 'emp' . $i)
+                ->assertStatus(422)
+                ->assertSee("Column '{$column}' does not exist in table 'employees'", false);
+        }
+
+        $this->assertStringNotContainsString('does not exist', $post(['name' => ['value' => 'name']], 'emp-ok')->getContent());
+    }
+
     protected function refreshApplicationRoutes(): void
     {
         $router = $this->app['router'];

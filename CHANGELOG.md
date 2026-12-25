@@ -39,6 +39,9 @@ All notable changes to this project are documented here. Format follows
   statement timeout on `query_connection` (`datasources.query_timeout`, default 15s).
 - `table_name` / `columns` runtime variables must be `identifier`-typed; request values are
   never runtime-expanded; `LIKE` wildcards escaped.
+- Import Builder mappings: table/column names must be plain identifiers that exist in the
+  target table (`Schema::getColumnListing` on the execution connection); runtime also rejects
+  non-identifier columns from older stored configs.
 - `allow_hook_generation` defaults to `false`; numeric `GET data-source/{id}` hits the
   permission-checked show route.
 

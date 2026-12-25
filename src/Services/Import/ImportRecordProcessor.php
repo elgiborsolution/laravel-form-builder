@@ -1115,6 +1115,10 @@ class ImportRecordProcessor
             if ($targetColumn === '') {
                 continue;
             }
+            // Stored configs predating save-time schema validation: never pass aliases/expressions on.
+            if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $targetColumn)) {
+                throw new \InvalidArgumentException("Invalid import column '{$targetColumn}'.");
+            }
 
             $resolved = $this->resolveDescriptorValue($descriptor, $rowData, $context);
             $resolved = $this->normalizeImportedValue($resolved);
