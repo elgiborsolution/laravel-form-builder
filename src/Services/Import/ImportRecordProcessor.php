@@ -1357,7 +1357,9 @@ class ImportRecordProcessor
         $type = strtolower(trim((string) ($definition['type'] ?? 'string')));
         $rules[] = match ($type) {
             'integer' => 'integer',
-            'decimal', 'float' => 'numeric',
+            // plain decimal only (no exponent/hex/separators): kept as a string so no digit is lost
+            'decimal' => 'regex:/^-?\d+(\.\d+)?$/',
+            'float' => 'numeric',
             'boolean' => 'boolean',
             'date', 'datetime' => 'date',
             default => 'string',
@@ -1377,7 +1379,8 @@ class ImportRecordProcessor
 
         return match (strtolower(trim($type))) {
             'integer' => (int) $value,
-            'decimal', 'float' => (float) $value,
+            'decimal' => (string) $value,
+            'float' => (float) $value,
             'boolean' => in_array(strtolower((string) $value), ['1', 'true'], true),
             'date' => Carbon::parse($value)->toDateString(),
             'datetime' => Carbon::parse($value)->toDateTimeString(),
