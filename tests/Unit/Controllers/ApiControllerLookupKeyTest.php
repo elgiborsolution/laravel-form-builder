@@ -13,7 +13,7 @@ use ESolution\DataSources\Support\ExecutionConnectionResolver;
 use ESolution\DataSources\Support\MiddlewareConnectionResolver;
 use ESolution\DataSources\Tests\Support\FakeRuntimeVariableRegistry;
 use Illuminate\Pipeline\Pipeline;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class ApiControllerLookupKeyTest extends TestCase
 {

@@ -12,7 +12,7 @@ use ESolution\DataSources\Services\Runtime\DynamicVariableParser;
 use ESolution\DataSources\Tests\Support\FakeRuntimeVariableRegistry;
 use Illuminate\Http\Request;
 use Illuminate\Pipeline\Pipeline;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class DatabaseScopeFilterTest extends TestCase
 {

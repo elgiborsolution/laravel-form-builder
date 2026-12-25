@@ -6,7 +6,7 @@ use ESolution\DataSources\Exceptions\InvalidRuntimeVariableException;
 use ESolution\DataSources\Contracts\RuntimeVariableRegistryInterface;
 use ESolution\DataSources\Services\Runtime\DynamicVariableParser;
 use ESolution\DataSources\Tests\Support\FakeRuntimeVariableRegistry;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class DynamicVariableParserTest extends TestCase
 {

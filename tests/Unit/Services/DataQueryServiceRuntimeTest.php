@@ -16,7 +16,7 @@ use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class DataQueryServiceRuntimeTest extends TestCase
 {
@@ -47,7 +47,10 @@ class DataQueryServiceRuntimeTest extends TestCase
 
         $definition = $service->capturedDefinition;
 
-        $this->assertSame('select * from invoices where company_id = 10', $definition['custom_query']);
+        // Runtime values in custom SQL are bound, not inlined.
+        $this->assertStringContainsString('select * from invoices where company_id = ?', $service->capturedQuery);
+        // Runtime value in the SQL, then the company_id filter default.
+        $this->assertSame([10, 10], $service->capturedBindings);
         $this->assertSame('invoices_10', $definition['table_name']);
         $this->assertSame(10, $definition['parameters'][0]['default']);
     }
@@ -105,10 +108,8 @@ class DataQueryServiceRuntimeTest extends TestCase
             $request
         );
 
-        $this->assertSame(
-            "SELECT id, name, code FROM es_products WHERE id = 1",
-            $result
-        );
+        $this->assertSame("SELECT id, name, code FROM es_products WHERE id = ?", $result);
+        $this->assertSame([1], $service->exposeBindings());
     }
 
     public function test_it_only_replaces_braced_route_placeholders(): void
@@ -120,15 +121,16 @@ class DataQueryServiceRuntimeTest extends TestCase
         );
 
         $request = Request::create('/api/product/123', 'GET', [
-            'product_id' => 123,
+            'product_id' => '123',
         ]);
 
         $sql = "SELECT 'd-invoice' AS route_name, id FROM products WHERE id = {product_id}";
 
         $result = $service->exposeApplyRouteParameterPlaceholders($sql, $request);
 
+        $this->assertSame(['123'], $service->exposeBindings());
         $this->assertSame(
-            "SELECT 'd-invoice' AS route_name, id FROM products WHERE id = '123'",
+            "SELECT 'd-invoice' AS route_name, id FROM products WHERE id = ?",
             $result
         );
     }
@@ -289,7 +291,7 @@ class DataQueryServiceRuntimeTest extends TestCase
         $this->assertStringNotContainsString('ORDER BY `id` ASC', $service->capturedQuery);
     }
 
-    public function test_it_rejects_sorting_columns_outside_the_selected_columns(): void
+    public function test_it_ignores_sorting_columns_outside_the_selected_columns(): void
     {
         $service = new SoftDeleteCapturingDataQueryService(
             new DynamicVariableParser(new FakeRuntimeVariableRegistry()),
@@ -311,8 +313,9 @@ class DataQueryServiceRuntimeTest extends TestCase
 
         $response = $service->executeForDataSource($request, $dataSource, 'datasource_q_invalid_sort');
 
-        $this->assertSame(422, $response->getStatusCode());
-        $this->assertStringContainsString('Invalid order_by column', (string) $response->getContent());
+        // Unknown sort columns are ignored (never interpolated) since f488153.
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringNotContainsString('price', strtolower($service->capturedQuery));
     }
 
     public function test_it_wraps_object_response_data_when_record_exists(): void
@@ -650,14 +653,10 @@ class DataQueryServiceRuntimeTest extends TestCase
         );
         $pgsqlService->useConnectionName('pgsql_connection');
 
-        $this->assertSame(
-            " AND `name` LIKE '%john%'",
-            $mysqlService->exposeBuildFilterClause('name', 'ILIKE', 'john')
-        );
-        $this->assertSame(
-            " AND \"name\" ILIKE '%john%'",
-            $pgsqlService->exposeBuildFilterClause('name', 'ILIKE', 'john')
-        );
+        $this->assertSame(" AND `name` LIKE ? ESCAPE '!'", $mysqlService->exposeBuildFilterClause('name', 'ILIKE', 'john'));
+        $this->assertSame(" AND \"name\" ILIKE ? ESCAPE '!'", $pgsqlService->exposeBuildFilterClause('name', 'ILIKE', '50%_off!'));
+        // Wildcards in user input are matched literally.
+        $this->assertSame(['%50!%!_off!!%'], $pgsqlService->exposeBindings());
     }
 
     public function test_it_removes_conditional_block_when_custom_parameter_is_missing(): void
@@ -728,7 +727,8 @@ SQL;
         $request = Request::create('/api/products', 'GET', ['key' => 10]);
         $service->executeForDataSource($request, $dataSource, 'datasource_q_conditional_present');
 
-        $this->assertStringContainsString('AND id = 10', $service->capturedQuery);
+        $this->assertStringContainsString('AND id = ?', $service->capturedQuery);
+        $this->assertSame([10], $service->capturedBindings);
         $this->assertStringNotContainsString(':key', $service->capturedQuery);
     }
 
@@ -780,6 +780,7 @@ class CapturingDataQueryService extends DataQueryService
 {
     public array $capturedDefinition = [];
     public string $capturedQuery = '';
+    public array $capturedBindings = [];
     public string $capturedQueryCount = '';
 
     public function __construct(
@@ -796,16 +797,17 @@ class CapturingDataQueryService extends DataQueryService
         );
     }
 
-    public function execute(Request $request, array $definition): JsonResponse
+    public function execute(Request $request, array $definition, ?DataSource $dataSource = null): JsonResponse
     {
         $this->capturedDefinition = $definition;
 
-        return new JsonResponse(['ok' => true], 200);
+        return parent::execute($request, $definition, $dataSource);
     }
 
     protected function runQueryDirectly(mixed $queryCount, mixed $query, Request $request, array $definition): array|Collection|\Illuminate\Pagination\LengthAwarePaginator
     {
         $this->capturedQuery = (string) $query;
+        $this->capturedBindings = $this->queryBindings;
         $this->capturedQueryCount = (string) $queryCount;
 
         return ['data' => []];
@@ -826,6 +828,11 @@ class CapturingDataQueryService extends DataQueryService
         $this->executionConnectionName = $connectionName;
     }
 
+    public function exposeBindings(): array
+    {
+        return $this->queryBindings;
+    }
+
     public function exposeBuildFilterClause(string $field, string $operator, mixed $value): string
     {
         return $this->buildFilterClause($field, $operator, $value);
@@ -833,7 +840,7 @@ class CapturingDataQueryService extends DataQueryService
 
     public function exposeApplyRouteParameterPlaceholders(string $query, Request $request): string
     {
-        return $this->applyRouteParameterPlaceholders($query, $request);
+        return $this->applyQueryPlaceholders($query, $request, []);
     }
 
     public function exposeApplyResponseType(mixed $result, string $responseType): mixed
@@ -872,6 +879,7 @@ class CapturingDataQueryService extends DataQueryService
 class SoftDeleteCapturingDataQueryService extends DataQueryService
 {
     public string $capturedQuery = '';
+    public array $capturedBindings = [];
     public string $capturedQueryCount = '';
 
     public function __construct(
@@ -886,6 +894,7 @@ class SoftDeleteCapturingDataQueryService extends DataQueryService
     protected function runQueryDirectly(mixed $queryCount, mixed $query, Request $request, array $definition): array|Collection|\Illuminate\Pagination\LengthAwarePaginator
     {
         $this->capturedQuery = (string) $query;
+        $this->capturedBindings = $this->queryBindings;
         $this->capturedQueryCount = (string) $queryCount;
 
         return ['data' => []];

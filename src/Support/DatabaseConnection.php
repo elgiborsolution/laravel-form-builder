@@ -47,7 +47,64 @@ class DatabaseConnection
             ? trim($connectionName)
             : self::configuredName();
 
-        return DB::connection($connection);
+        $db = DB::connection($connection);
+
+        if ($connection === config('datasources.query_connection')) {
+            self::applyStatementTimeout($db);
+        }
+
+        return $db;
+    }
+
+    /** @var array<int, true> PDO handles that already got the statement timeout */
+    private static array $timedOut = [];
+
+    /**
+     * Cap runtime of custom SQL on the dedicated query connection
+     * (`datasources.query_timeout` seconds; 0 disables).
+     */
+    public static function applyStatementTimeout(ConnectionInterface $db): void
+    {
+        $seconds = (int) config('datasources.query_timeout', 15);
+        if ($seconds <= 0 || ! method_exists($db, 'getPdo')) {
+            return;
+        }
+
+        try {
+            $pdo = $db->getPdo();
+            $key = spl_object_id($pdo);
+            if (isset(self::$timedOut[$key])) {
+                return;
+            }
+
+            match ($db->getDriverName()) {
+                'pgsql' => $db->statement('SET statement_timeout = ' . ($seconds * 1000)),
+                'mysql', 'mariadb' => str_contains(strtolower((string) $pdo->getAttribute(\PDO::ATTR_SERVER_VERSION)), 'mariadb')
+                    ? $db->statement('SET SESSION max_statement_time = ' . $seconds)
+                    : $db->statement('SET SESSION max_execution_time = ' . ($seconds * 1000)),
+                default => null,
+            };
+            self::$timedOut[$key] = true;
+        } catch (\Throwable $exception) {
+            \Illuminate\Support\Facades\Log::warning('Could not set the data source query timeout.', ['exception' => $exception]);
+        }
+    }
+
+    /**
+     * Connection used to run custom SQL data sources: `datasources.query_connection`
+     * (ideally a read-only DB user) when set, unless a tenant connection was
+     * resolved for this request, which keeps tenant isolation.
+     */
+    public static function queryConnectionName(?string $resolved = null): string
+    {
+        $resolved = is_string($resolved) ? trim($resolved) : '';
+        $readOnly = config('datasources.query_connection');
+
+        if (is_string($readOnly) && trim($readOnly) !== '' && ($resolved === '' || $resolved === self::configuredName())) {
+            return trim($readOnly);
+        }
+
+        return $resolved !== '' ? $resolved : self::configuredName();
     }
 
     public static function schema(?string $connectionName = null)

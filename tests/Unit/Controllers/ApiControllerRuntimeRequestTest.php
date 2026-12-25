@@ -14,7 +14,7 @@ use ESolution\DataSources\Tests\Support\FakeRuntimeVariableRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pipeline\Pipeline;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class ApiControllerRuntimeRequestTest extends TestCase
 {
@@ -300,7 +300,7 @@ class ApiControllerRuntimeRequestTest extends TestCase
             'unique' => true,
         ], 'users');
 
-        $this->assertSame('unique:tenant_financia.users,email', $rule);
+        $this->assertSame('nullable|string|unique:tenant_financia.users,email', $rule);
     }
 
     public function test_it_keeps_package_connection_as_the_fallback_when_no_tenant_is_active(): void
@@ -314,11 +314,6 @@ class ApiControllerRuntimeRequestTest extends TestCase
             $this->createMock(ExecutionConnectionResolver::class),
             $this->createMock(\ESolution\DataSources\Services\AfterHitApiDispatcher::class)
         ) extends TestableApiController {
-            protected function resolveValidationConnectionName(?string $connectionName = null): string
-            {
-                return '';
-            }
-
             protected function fallbackValidationConnectionName(): string
             {
                 return 'central_financia';
@@ -331,7 +326,7 @@ class ApiControllerRuntimeRequestTest extends TestCase
             'unique' => true,
         ], 'users');
 
-        $this->assertSame('unique:central_financia.users,email', $rule);
+        $this->assertSame('nullable|string|unique:central_financia.users,email', $rule);
     }
 
     public function test_it_uses_the_route_lookup_column_when_building_unique_rules_for_updates(): void
@@ -358,7 +353,7 @@ class ApiControllerRuntimeRequestTest extends TestCase
         ], 'users', '5d517203-a82d-448d-bb0b-92e20f94fd39', 'uuid');
 
         $this->assertSame(
-            'unique:tenant_financia.users,username,5d517203-a82d-448d-bb0b-92e20f94fd39,uuid',
+            'nullable|string|unique:tenant_financia.users,username,5d517203-a82d-448d-bb0b-92e20f94fd39,uuid',
             $rule
         );
     }

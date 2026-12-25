@@ -4,13 +4,11 @@ namespace ESolution\DataSources\Tests\Unit\Controllers;
 
 use ESolution\DataSources\Controllers\DataPickerController;
 use ESolution\DataSources\Controllers\DataTableBuilderController;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class JsonPayloadNormalizationTest extends TestCase
 {
-    /**
-     * @dataProvider payloadProvider
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('payloadProvider')]
     public function test_it_normalizes_json_payloads_into_native_arrays(mixed $input, mixed $expected): void
     {
         $this->assertSame($expected, $this->makePickerController()->exposeNormalizeJsonPayload($input));

@@ -6,7 +6,7 @@ use ESolution\DataSources\Support\ImportConfigResolver;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\RouteCollection;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class ImportBuilderRoutePatternTest extends TestCase
 {
@@ -14,7 +14,7 @@ class ImportBuilderRoutePatternTest extends TestCase
     {
         $routes = new RouteCollection();
         $this->addImportRoutes($routes);
-        $fallback = new Route(['GET', 'POST'], '{dynamicPath}', ['uses' => 'dynamic-dispatcher']);
+        $fallback = new Route(['GET', 'POST'], '{dynamicPath}', ['uses' => 'Fake@dynamic-dispatcher']);
         $fallback->where('dynamicPath', '.*');
         $routes->add($fallback);
 
@@ -30,7 +30,7 @@ class ImportBuilderRoutePatternTest extends TestCase
         );
 
         $matched = $routes->match(Request::create('/tenant/tes/blabla', 'POST'));
-        $this->assertSame('dynamic-dispatcher', $matched->getAction('uses'));
+        $this->assertSame('Fake@dynamic-dispatcher', $matched->getAction('uses'));
     }
 
     public function test_import_endpoint_normalization_preserves_safe_inner_segments(): void
@@ -51,7 +51,8 @@ class ImportBuilderRoutePatternTest extends TestCase
         ];
 
         foreach ($definitions as [$method, $uri, $name]) {
-            $route = new Route([$method], $uri, ['uses' => $name]);
+            // Laravel rejects string actions without Class@method.
+            $route = new Route([$method], $uri, ['uses' => 'Fake@' . $name]);
             $route->where('endpoint', '.*');
             if ($name === 'import.temporary') {
                 $route->where('importUuid', '[0-9a-fA-F-]{36}');
@@ -64,7 +65,7 @@ class ImportBuilderRoutePatternTest extends TestCase
     {
         $matched = $routes->match(Request::create($uri, $method));
 
-        $this->assertSame($uses, $matched->getAction('uses'));
+        $this->assertSame('Fake@' . $uses, $matched->getAction('uses'));
         $this->assertSame($endpoint, $matched->parameter('endpoint'));
     }
 }

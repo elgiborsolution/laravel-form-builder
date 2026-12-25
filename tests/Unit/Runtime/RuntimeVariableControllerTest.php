@@ -5,7 +5,7 @@ namespace ESolution\DataSources\Tests\Unit\Runtime;
 use ESolution\DataSources\Controllers\RuntimeVariableController;
 use ESolution\DataSources\Tests\Support\FakeRuntimeVariableRegistry;
 use Illuminate\Http\JsonResponse;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class RuntimeVariableControllerTest extends TestCase
 {

@@ -2,6 +2,7 @@
 
 namespace ESolution\DataSources\Controllers;
 
+use ESolution\DataSources\Support\SafeError;
 use App\Http\Controllers\Controller;
 use ESolution\DataSources\Models\ImportConfig;
 use ESolution\DataSources\Models\ImportTable;
@@ -12,6 +13,7 @@ use ESolution\DataSources\Services\Import\ImportTemplateReader;
 use ESolution\DataSources\Exceptions\ImportHookException;
 use ESolution\DataSources\Exceptions\ImportRowValidationException;
 use ESolution\DataSources\Support\Concerns\AppliesSearchFilter;
+use ESolution\DataSources\Support\HookGeneration;
 use ESolution\DataSources\Support\DatabaseConnection;
 use ESolution\DataSources\Support\DatabaseMetadataProvider;
 use ESolution\DataSources\Support\ExecutionConnectionResolver;
@@ -25,6 +27,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -128,7 +131,7 @@ class ImportBuilderController extends Controller
             return $this->importValidationResponse($exception);
         } catch (Throwable $exception) {
             report($exception);
-            return $this->importResponse(false, 'Unable to analyze the template.', ['errors' => [['message' => $exception->getMessage()]]], 500);
+            return $this->importResponse(false, 'Unable to analyze the template.', ['errors' => [['message' => SafeError::message($exception)]]], 500);
         }
 
         return $this->importResponse(true, 'Template preview generated successfully.', $analysis['metadata']);
@@ -314,7 +317,7 @@ class ImportBuilderController extends Controller
             return $this->importValidationResponse($exception);
         } catch (Throwable $exception) {
             report($exception);
-            return $this->importResponse(false, 'Import failed.', ['errors' => [['message' => $exception->getMessage()]]], 500);
+            return $this->importResponse(false, 'Import failed.', ['errors' => [['message' => SafeError::message($exception)]]], 500);
         }
 
         return $this->importResponse(true, 'Import completed successfully.', $summary);
@@ -433,7 +436,7 @@ class ImportBuilderController extends Controller
             $message = collect($errors)->flatten()->first() ?: 'The staged import is invalid.';
             return $this->importResponse(false, $message, null, 422);
         }
-        catch (Throwable $exception) { report($exception); return $this->importResponse(false, 'Import staging failed.', ['errors' => [['message' => $exception->getMessage()]]], 500); }
+        catch (Throwable $exception) { report($exception); return $this->importResponse(false, 'Import staging failed.', ['errors' => [['message' => SafeError::message($exception)]]], 500); }
     }
 
     public function temporary(Request $request, string $endpoint, string $importUuid): JsonResponse
@@ -644,7 +647,7 @@ class ImportBuilderController extends Controller
             return $this->importValidationResponse($exception);
         } catch (Throwable $exception) {
             report($exception);
-            return $this->importResponse(false, 'Import test failed.', ['errors' => [['message' => $exception->getMessage()]]], 500);
+            return $this->importResponse(false, 'Import test failed.', ['errors' => [['message' => SafeError::message($exception)]]], 500);
         }
 
         return $this->importResponse(true, 'Import test completed successfully.', $result);
@@ -760,6 +763,11 @@ class ImportBuilderController extends Controller
             return $this->importResponse(false, 'At least one table must use a worksheet. If your configuration does not require an Excel/CSV worksheet, use API Builder instead.', ['errors' => ['master_parents' => ['At least one master parent or child table must use a worksheet.']]], 422);
         }
 
+        $columnErrors = $this->validateMappingColumns($payload, $request, $config);
+        if ($columnErrors !== []) {
+            return $this->importResponse(false, 'Import Builder configuration is invalid.', ['errors' => $columnErrors], 422);
+        }
+
         $insertModeErrors = $this->validateInsertModeLookupKeys($payload, $config);
         if ($insertModeErrors !== []) {
             return $this->importResponse(false, 'Import Builder configuration is invalid.', ['errors' => $insertModeErrors], 422);
@@ -776,6 +784,52 @@ class ImportBuilderController extends Controller
         }
 
         return $validator->validated();
+    }
+
+    /**
+     * Every target table / column must be a plain identifier that exists in
+     * the target table on the execution connection (no aliases or expressions).
+     *
+     * @return array<string, array<int, string>>
+     */
+    protected function validateMappingColumns(array $payload, Request $request, ?ImportConfig $existingConfig = null): array
+    {
+        $connection = Schema::connection($this->executionConnectionResolver?->resolve($request));
+        $errors = [];
+
+        foreach ($this->configuredImportTables($payload, $existingConfig) as $table) {
+            $tableName = trim((string) $table['table_name']);
+            if ($tableName === '') {
+                continue;
+            }
+            if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/', $tableName)) {
+                $errors[$table['error_key']][] = "Invalid table name '{$tableName}'.";
+                continue;
+            }
+
+            $existing = array_flip(array_map('strtolower', $connection->getColumnListing($tableName)));
+            if ($existing === []) {
+                $errors[$table['error_key']][] = "Table '{$tableName}' does not exist.";
+                continue;
+            }
+
+            $columns = array_filter(array_merge(
+                array_map(
+                    static fn ($mapping, $key) => trim((string) (is_array($mapping) ? ($mapping['column'] ?? $key) : $key)),
+                    $table['data_params'],
+                    array_keys($table['data_params'])
+                ),
+                $table['key_columns']
+            ), static fn (string $column): bool => $column !== '');
+
+            foreach (array_unique($columns) as $column) {
+                if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $column) || ! isset($existing[strtolower($column)])) {
+                    $errors[$table['error_key']][] = "Column '{$column}' does not exist in table '{$tableName}'.";
+                }
+            }
+        }
+
+        return $errors;
     }
 
     /** @return array<string, array<int, string>> */
@@ -970,7 +1024,7 @@ class ImportBuilderController extends Controller
     }
 
     /**
-     * @return array<int, array{table_name:string, import_mode:string, data_params:array<mixed>, foreign_key:?string, error_key:string}>
+     * @return array<int, array{table_name:string, import_mode:string, data_params:array<mixed>, foreign_key:?string, key_columns:array<int,string>, error_key:string}>
      */
     protected function configuredImportTables(array $payload, ?ImportConfig $existingConfig = null): array
     {
@@ -989,6 +1043,7 @@ class ImportBuilderController extends Controller
                     'import_mode' => $mode,
                     'data_params' => (array) ($master['data_params'] ?? []),
                     'foreign_key' => null,
+                    'key_columns' => array_map('trim', [(string) ($master['primary_key'] ?? ''), (string) ($master['key_update_delete'] ?? ''), (string) ($master['child_update_key'] ?? ''), (string) ($master['foreign_key'] ?? '')]),
                     'error_key' => 'masters.' . $masterIndex . '.mappings',
                 ];
                 foreach ((array) ($master['children'] ?? []) as $childIndex => $child) {
@@ -1000,6 +1055,7 @@ class ImportBuilderController extends Controller
                         'import_mode' => $mode,
                         'data_params' => (array) ($child['data_params'] ?? []),
                         'foreign_key' => $this->nullableString($child['foreign_key'] ?? null),
+                        'key_columns' => array_map('trim', [(string) ($child['primary_key'] ?? ''), (string) ($child['key_update_delete'] ?? ''), (string) ($child['child_update_key'] ?? ''), (string) ($child['foreign_key'] ?? '')]),
                         'error_key' => 'masters.' . $masterIndex . '.children.' . $childIndex . '.mappings',
                     ];
                 }
@@ -1016,6 +1072,7 @@ class ImportBuilderController extends Controller
                 'import_mode' => $mode,
                 'data_params' => (array) ($parent['data_params'] ?? []),
                 'foreign_key' => null,
+                'key_columns' => array_map('trim', [(string) ($parent['primary_key'] ?? ''), (string) ($parent['key_update_delete'] ?? ''), (string) ($parent['child_update_key'] ?? ''), (string) ($parent['foreign_key'] ?? '')]),
                 'error_key' => 'parent_table.mappings',
             ];
         }
@@ -1028,6 +1085,7 @@ class ImportBuilderController extends Controller
                 'import_mode' => $mode,
                 'data_params' => (array) ($child['data_params'] ?? []),
                 'foreign_key' => $this->nullableString($child['foreign_key'] ?? null),
+                'key_columns' => array_map('trim', [(string) ($child['primary_key'] ?? ''), (string) ($child['key_update_delete'] ?? ''), (string) ($child['child_update_key'] ?? ''), (string) ($child['foreign_key'] ?? '')]),
                 'error_key' => 'child_tables.' . $childIndex . '.mappings',
             ];
         }
@@ -1044,6 +1102,7 @@ class ImportBuilderController extends Controller
                 'import_mode' => $masterMode,
                 'data_params' => (array) $master->data_params,
                 'foreign_key' => null,
+                'key_columns' => array_map('trim', [(string) $master->primary_key, (string) $master->key_update_delete, (string) $master->child_update_key, (string) $master->foreign_key]),
                 'error_key' => 'masters.' . $masterIndex . '.mappings',
             ];
             foreach ($master->children as $childIndex => $child) {
@@ -1052,6 +1111,7 @@ class ImportBuilderController extends Controller
                     'import_mode' => $masterMode,
                     'data_params' => (array) $child->data_params,
                     'foreign_key' => $this->nullableString($child->foreign_key),
+                    'key_columns' => array_map('trim', [(string) $child->primary_key, (string) $child->key_update_delete, (string) $child->child_update_key, (string) $child->foreign_key]),
                     'error_key' => 'masters.' . $masterIndex . '.children.' . $childIndex . '.mappings',
                 ];
             }
@@ -1275,6 +1335,7 @@ class ImportBuilderController extends Controller
             return;
         }
 
+        HookGeneration::authorize();
         File::ensureDirectoryExists(dirname($classPath));
         $isBeforeHook = str_starts_with($type, 'before');
         $interface = $isBeforeHook

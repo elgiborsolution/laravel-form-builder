@@ -8,6 +8,11 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration {
     public function up(): void
     {
+        // The create migration already defines this column on fresh installs.
+        if (Schema::connection(DatabaseConnection::name())->hasColumn('data_source_parameters', 'operator')) {
+            return;
+        }
+
         Schema::connection(DatabaseConnection::name())->table('data_source_parameters', function (Blueprint $table): void {
             $table->string('operator', 20)->default('=');
         });

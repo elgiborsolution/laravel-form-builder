@@ -1,12 +1,14 @@
 <?php
 namespace ESolution\DataSources\Controllers;
 
+use ESolution\DataSources\Support\SafeError;
 use ESolution\DataSources\Models\ApiConfig;
 use ESolution\DataSources\Exceptions\InvalidRuntimeVariableException;
 use ESolution\DataSources\Models\ApiHook;
 use ESolution\DataSources\Support\DynamicApiConfigResolver;
 use ESolution\DataSources\Support\Concerns\AppliesSearchFilter;
 use ESolution\DataSources\Support\DatabaseConnection;
+use ESolution\DataSources\Support\HookGeneration;
 use ESolution\DataSources\Support\DatabaseMetadataProvider;
 use ESolution\DataSources\Support\DataSourceConnectionScope;
 use ESolution\DataSources\Rules\DoesNotEndWithImport;
@@ -123,8 +125,6 @@ class DataAPIBuilderController extends Controller
             ], 422);
         }
 
-        \Log::info('Import payload', ['rows' => $rows]);
-
         $validator = Validator::make(['rows' => $rows], [
             'rows' => ['required', 'array'],
             'rows.*' => ['required', 'array'],
@@ -176,7 +176,7 @@ class DataAPIBuilderController extends Controller
 
             return response()->json([
                 'message' => 'Failed to import API configurations.',
-                'error' => $exception->getMessage(),
+                'error' => SafeError::message($exception),
             ], 422);
         }
 
@@ -254,7 +254,7 @@ class DataAPIBuilderController extends Controller
                 $rows = json_decode($rows, true, 512, JSON_THROW_ON_ERROR);
             } catch (\JsonException $exception) {
                 \Log::warning('IMPORT API CONFIGS => invalid rows JSON string', [
-                    'error' => $exception->getMessage(),
+                    'error' => SafeError::message($exception),
                 ]);
 
                 return null;
@@ -276,7 +276,7 @@ class DataAPIBuilderController extends Controller
             } catch (\JsonException $exception) {
                 \Log::warning('IMPORT API CONFIGS => invalid uploaded JSON file', [
                     'file_name' => $file->getClientOriginalName(),
-                    'error' => $exception->getMessage(),
+                    'error' => SafeError::message($exception),
                 ]);
 
                 return null;
@@ -357,7 +357,7 @@ class DataAPIBuilderController extends Controller
             } catch (\JsonException $exception) {
                 \Log::warning('IMPORT API CONFIGS => invalid JSON file', [
                     'file_name' => $file->getClientOriginalName(),
-                    'error' => $exception->getMessage(),
+                    'error' => SafeError::message($exception),
                 ]);
                 return null;
             }
@@ -394,7 +394,7 @@ class DataAPIBuilderController extends Controller
                 } catch (\JsonException $exception) {
                     \Log::warning('IMPORT API CONFIGS => invalid JSON payload', [
                         'field' => $key,
-                        'error' => $exception->getMessage(),
+                        'error' => SafeError::message($exception),
                     ]);
 
                     return null;
@@ -522,7 +522,7 @@ class DataAPIBuilderController extends Controller
             } catch (\JsonException $exception) {
                 \Log::warning('IMPORT API CONFIGS => invalid nested rows JSON', [
                     'file_name' => $fileName,
-                    'error' => $exception->getMessage(),
+                    'error' => SafeError::message($exception),
                 ]);
 
                 return null;
@@ -617,7 +617,7 @@ class DataAPIBuilderController extends Controller
                 $payload['middlewares'] = json_decode($payload['middlewares'], true, 512, JSON_THROW_ON_ERROR);
             } catch (\JsonException $exception) {
                 \Log::warning('IMPORT API CONFIGS => invalid middlewares JSON', [
-                    'error' => $exception->getMessage(),
+                    'error' => SafeError::message($exception),
                 ]);
             }
         }
@@ -627,7 +627,7 @@ class DataAPIBuilderController extends Controller
                 $payload['before_execute_hook'] = json_decode($payload['before_execute_hook'], true, 512, JSON_THROW_ON_ERROR);
             } catch (\JsonException $exception) {
                 \Log::warning('IMPORT API CONFIGS => invalid before_execute_hook JSON', [
-                    'error' => $exception->getMessage(),
+                    'error' => SafeError::message($exception),
                 ]);
             }
         }
@@ -641,7 +641,7 @@ class DataAPIBuilderController extends Controller
                 $payload['params'] = json_decode($payload['params'], true, 512, JSON_THROW_ON_ERROR);
             } catch (\JsonException $exception) {
                 \Log::warning('IMPORT API CONFIGS => invalid params JSON', [
-                    'error' => $exception->getMessage(),
+                    'error' => SafeError::message($exception),
                 ]);
             }
         }
@@ -1801,8 +1801,8 @@ class DataAPIBuilderController extends Controller
         } catch (InvalidRuntimeVariableException $e) {
             return response()->json([
                 'status' => 422,
-                'error' => $e->getMessage(),
-                'message' => $e->getMessage(),
+                'error' => SafeError::message($e),
+                'message' => SafeError::message($e),
                 'field' => $path !== '' ? $path : null,
             ], 422);
         }
@@ -1837,11 +1837,6 @@ class DataAPIBuilderController extends Controller
             : $this->buildRouteName($request->input('endpoint'), $request->input('method')),
      ]);
 
-     $eventClass = "App\\Events\\AfterRunnerApiBuiderEvent";
-
-     if (!class_exists($eventClass)) {
-         Artisan::call('make:event AfterRunnerApiBuiderEvent');
-     } 
 
     $validated = $request->validate([
       'route_name' => ['required', 'string', Rule::unique(DatabaseConnection::validationTable('api_configs'), 'route_name')],
@@ -1992,7 +1987,7 @@ class DataAPIBuilderController extends Controller
             \Log::error("STORE API BUILDER => " . (tenant()->id??'tenant not found'));
             \Log::error("STORE API BUILDER => " . $e->getTraceAsString());
 
-            return response()->json(["status" => 422, "data" => [], "error" => $e->getMessage()], 422);
+            return response()->json(["status" => 422, "data" => [], "error" => SafeError::message($e)], 422);
         }
   }
 
@@ -2057,11 +2052,6 @@ class DataAPIBuilderController extends Controller
             : $this->buildRouteName($request->input('endpoint'), $request->input('method')),
      ]);
 
-     $eventClass = "App\\Events\\AfterRunnerApiBuiderEvent";
-
-     if (!class_exists($eventClass)) {
-         Artisan::call('make:event AfterRunnerApiBuiderEvent');
-     } 
     $dataApiBuilder = ApiConfig::on(DatabaseConnection::configuredName())
         ->where('id', $id)
         ->first();
@@ -2220,7 +2210,7 @@ class DataAPIBuilderController extends Controller
             \Log::error("UPDATE API BUILDER => " . (tenant()->id??'tenant not found'));
             \Log::error("UPDATE API BUILDER => " . $e->getTraceAsString());
 
-            return response()->json(["status" => 422, "data" => [], "error" => $e->getMessage()], 422);
+            return response()->json(["status" => 422, "data" => [], "error" => SafeError::message($e)], 422);
         }
   
   }
@@ -2247,11 +2237,6 @@ class DataAPIBuilderController extends Controller
             : '',
      ]);
 
-     $eventClass = "App\\Events\\AfterRunnerApiBuiderEvent";
-
-     if (!class_exists($eventClass)) {
-         Artisan::call('make:event AfterRunnerApiBuiderEvent');
-     }
     $databaseScope = $this->resolveRequestDatabaseScope($request);
     $databaseScopeBeforeSave = (string) $request->input('database_scope', 'central');
 
@@ -2407,7 +2392,7 @@ class DataAPIBuilderController extends Controller
             \Log::error("BUNDLE CRUD API BUILDER => " . (tenant()->id??'tenant not found'));
             \Log::error("BUNDLE CRUD API BUILDER => " . $e->getTraceAsString());
 
-            return response()->json(["status" => 422, "data" => [], "error" => $e->getMessage()], 422);
+            return response()->json(["status" => 422, "data" => [], "error" => SafeError::message($e)], 422);
         }
   }
 
@@ -2659,6 +2644,7 @@ class DataAPIBuilderController extends Controller
                 return true;
             }
 
+            HookGeneration::authorize();
             File::ensureDirectoryExists(dirname($classPath));
 
             $content = <<<PHP
@@ -2807,6 +2793,7 @@ PHP;
             $listenerClass = "App\\Listeners\\{$listenerName}";
 
             if (! class_exists($listenerClass)) {
+                HookGeneration::authorize();
                 Artisan::call('make:listener '.$listenerName.' --event=AfterRunnerApiBuiderEvent');
             }
 

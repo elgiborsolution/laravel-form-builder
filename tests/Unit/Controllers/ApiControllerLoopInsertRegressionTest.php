@@ -13,13 +13,11 @@ use ESolution\DataSources\Tests\Support\FakeRuntimeVariableRegistry;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Pipeline\Pipeline;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class ApiControllerLoopInsertRegressionTest extends TestCase
 {
-    /**
-     * @dataProvider createLoopInsertCases
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('createLoopInsertCases')]
     public function test_it_builds_one_child_row_per_current_item_for_create_flow(
         array $requestPayload,
         array $dataParams,
@@ -39,7 +37,7 @@ class ApiControllerLoopInsertRegressionTest extends TestCase
         }
     }
 
-    public function createLoopInsertCases(): array
+    public static function createLoopInsertCases(): array
     {
         return [
             'array string' => [
@@ -272,7 +270,6 @@ class ApiControllerLoopInsertRegressionTest extends TestCase
         ]);
 
         $childRows = $controller->exposeBuildMappedTableRows([
-            'id' => ['value' => 'tenant_row_id'],
             'tenant_id' => [
                 'value' => 'tenants',
                 'array_handling' => 'LOOP_INSERT',
@@ -296,12 +293,11 @@ class ApiControllerLoopInsertRegressionTest extends TestCase
             $connection,
             [
                 'foreign_key' => 'user_id',
-                'child_update_key' => 'id',
+                'child_update_key' => 'tenant_id',
                 'missing_child_strategy' => 'KEEP_EXISTING',
                 'table_name' => 'tenant_user',
                 'data_params' => [
-                    'id' => ['value' => 'tenant_row_id'],
-                    'tenant_id' => [
+                            'tenant_id' => [
                         'value' => 'tenants',
                         'array_handling' => 'LOOP_INSERT',
                     ],
@@ -434,7 +430,8 @@ class ApiControllerLoopInsertRegressionTest extends TestCase
         );
 
         $this->assertSame(1, $connection->insertCount);
-        $this->assertSame(0, $connection->updateCount);
+        // A matched child row is updated in place with the incoming payload.
+        $this->assertSame(1, $connection->updateCount);
         $this->assertSame(0, $connection->deleteCount);
         $this->assertCount(2, $connection->rows);
         $this->assertSame('tenant-a', $connection->rows[0]['tenant_id']);
@@ -730,6 +727,7 @@ class TestableLoopInsertApiController extends \ESolution\DataSources\Controllers
 
         if (is_object($connection) && property_exists($connection, 'insertCount')) {
             $connection->insertCount += count($rows);
+            array_push($connection->rows, ...array_values($rows));
         }
 
         return array_fill(0, count($rows), 1);

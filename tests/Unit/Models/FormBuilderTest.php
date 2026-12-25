@@ -3,7 +3,7 @@
 namespace ESolution\DataSources\Tests\Unit\Models;
 
 use ESolution\DataSources\Models\FormBuilder;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class FormBuilderTest extends TestCase
 {

@@ -1,11 +1,13 @@
 <?php
 namespace ESolution\DataSources\Controllers;
 
+use ESolution\DataSources\Support\SafeError;
 use ESolution\DataSources\Models\DataTableBuilder;
 use ESolution\DataSources\Models\DataSource;
 use ESolution\DataSources\Support\Concerns\AppliesSearchFilter;
 use ESolution\DataSources\Support\Concerns\NormalizesJsonPayload;
 use ESolution\DataSources\Support\DatabaseConnection;
+use ESolution\DataSources\Support\OutboundUrlGuard;
 use Illuminate\Http\Request;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use App\Http\Controllers\Controller;
@@ -41,7 +43,7 @@ class DataTableBuilderController extends Controller
       } catch (\RuntimeException $exception) {
         // Keep a broken legacy record visible so an administrator can edit or
         // delete it; valid records are always expanded recursively.
-        $builder['resolution_error'] = $exception->getMessage();
+        $builder['resolution_error'] = SafeError::message($exception);
       }
     }
     unset($builder);
@@ -620,6 +622,7 @@ class DataTableBuilderController extends Controller
     $validator->validate();
 
     $url = trim((string) $config['url']);
+    $pinnedIp = null;
     $context = [
       'method' => strtoupper((string) ($config['method'] ?? '')),
       'url' => $this->sanitizeCustomApiUrl($url),
@@ -631,6 +634,8 @@ class DataTableBuilderController extends Controller
       }
     } elseif (! filter_var($url, FILTER_VALIDATE_URL) || ! preg_match('/^https?:\/\//i', $url)) {
       throw new \InvalidArgumentException('External API URL must be a valid HTTP(S) URL.');
+    } else {
+      $pinnedIp = OutboundUrlGuard::check($url);
     }
 
     $headers = $this->keyValueRows($config['headers'] ?? []);
@@ -656,7 +661,18 @@ class DataTableBuilderController extends Controller
       $status = $internalResponse['status'];
       $responseBody = $internalResponse['body'];
     } else {
-      $client = Http::timeout(20)->withHeaders($headers);
+      // No redirects (could point at a blocked host); pin the vetted IP against DNS rebinding.
+      $host = (string) parse_url($url, PHP_URL_HOST);
+      $port = parse_url($url, PHP_URL_PORT) ?: (str_starts_with(strtolower($url), 'https') ? 443 : 80);
+      $client = Http::timeout((int) config('datasources.custom_api.timeout', 20))
+        ->connectTimeout(5)
+        ->withOptions(array_filter([
+          'allow_redirects' => false,
+          'curl' => $pinnedIp !== null && defined('CURLOPT_RESOLVE') && ! filter_var(trim($host, '[]'), FILTER_VALIDATE_IP)
+            ? [CURLOPT_RESOLVE => [$host . ':' . $port . ':' . $pinnedIp]]
+            : null,
+        ], static fn ($option) => $option !== null))
+        ->withHeaders($headers);
       $response = in_array($method, ['POST', 'PUT', 'PATCH'], true)
         ? $client->send($method, $url, ['query' => $query, 'json' => $body])
         : $client->send($method, $url, ['query' => $query]);
@@ -1214,7 +1230,7 @@ class DataTableBuilderController extends Controller
     try {
       $resolved = $this->resolveTabsForResponse($request, $dataTableBuilder);
     } catch (\RuntimeException $exception) {
-      return response()->json(['error' => $exception->getMessage(), 'message' => $exception->getMessage()], 409);
+      return response()->json(['error' => SafeError::message($exception), 'message' => SafeError::message($exception)], 409);
     }
     $resolved['used_by'] = $this->usedByForCode((string) $id, $request);
     return response()->json(['status' => 200, 'data' => $resolved], 200);

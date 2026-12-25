@@ -7,7 +7,7 @@ use ESolution\DataSources\Models\ApiTable;
 use ESolution\DataSources\Services\Runtime\DynamicVariableParser;
 use ESolution\DataSources\Support\DynamicApiConfigResolver;
 use ESolution\DataSources\Tests\Support\FakeRuntimeVariableRegistry;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class DataAPIBuilderControllerLookupKeyTest extends TestCase
 {

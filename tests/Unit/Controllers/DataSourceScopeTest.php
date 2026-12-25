@@ -65,16 +65,30 @@ class DataSourceScopeTest extends TestCase
         $this->app->instance('db', $capsule->getDatabaseManager());
         $this->app->instance('log', new NullLogger());
         $this->app->instance('cache', new CacheRepository(new ArrayStore()));
-        $this->app->instance(\Illuminate\Contracts\Routing\ResponseFactory::class, new class {
-            public function json(mixed $data, int $status = 200): \Illuminate\Http\JsonResponse
-            {
-                return new \Illuminate\Http\JsonResponse($data, $status);
-            }
+        // The global response() helper requires a real ResponseFactory; json() needs no view/redirector.
+        $this->app->instance(\Illuminate\Contracts\Routing\ResponseFactory::class, new class extends \Illuminate\Routing\ResponseFactory {
+            public function __construct() {}
+        });
+        // Bare container: some code paths may report() exceptions.
+        $this->app->instance(\Illuminate\Contracts\Debug\ExceptionHandler::class, new class implements \Illuminate\Contracts\Debug\ExceptionHandler {
+            public function report(\Throwable $e) {}
+            public function shouldReport(\Throwable $e) { return false; }
+            public function render($request, \Throwable $e) { throw $e; }
+            public function renderForConsole($output, \Throwable $e) {}
         });
         $validator = new Factory(new Translator(new ArrayLoader(), 'en'), $this->app);
         $validator->setPresenceVerifier(new DatabasePresenceVerifier($capsule->getDatabaseManager()));
         $this->app->instance('validator', $validator);
         Facade::clearResolvedInstances();
+        $this->app->instance('log', new \Psr\Log\NullLogger());
+        // Testbench tests leave a static page resolver bound to their own app.
+        \Illuminate\Pagination\Paginator::currentPageResolver(static fn () => 1);
+        \Illuminate\Pagination\Paginator::currentPathResolver(static fn () => "/");
+        \Illuminate\Pagination\Paginator::queryStringResolver(static fn () => []);
+        // Tenant access is deny-by-default; these scope tests grant every tenant.
+        $gate = new \Illuminate\Auth\Access\Gate($this->app, fn () => null);
+        $gate->define('datasources.select-tenant', fn () => true);
+        $this->app->instance(\Illuminate\Contracts\Auth\Access\Gate::class, $gate);
         Facade::setFacadeApplication($this->app);
         DB::setDefaultConnection('central');
         Request::macro('validate', function (array $rules): array {
@@ -122,6 +136,7 @@ class DataSourceScopeTest extends TestCase
         $this->scope = new ScopeFixtureConnection($this->tenancy);
         $parser = $this->createMock(DynamicVariableParser::class);
         $parser->method('parse')->willReturnCallback(fn ($value) => $value);
+        $parser->method('parseSql')->willReturnArgument(0);
         $driver = $this->createMock(DatabaseDriverResolver::class);
         // SQLite accepts MySQL identifier quotes, so production query execution runs unchanged.
         $driver->method('resolve')->willReturn(new MySqlDatabaseDriver());
@@ -326,6 +341,19 @@ class DataSourceScopeTest extends TestCase
             $this->fail('Authentication is required.');
         } catch (\Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException $exception) {
             $this->assertSame(401, $exception->getStatusCode());
+            $this->assertFalse($this->tenancy->initialized);
+        }
+    }
+
+    public function test_tenant_access_is_denied_without_gate_policy_or_matching_user_tenant(): void
+    {
+        $this->app->instance(\Illuminate\Contracts\Auth\Access\Gate::class, new \Illuminate\Auth\Access\Gate($this->app, fn () => null));
+
+        try {
+            $this->controller->listTables($this->request(['database_scope' => 'tenant', 'tenant_id' => 'a']));
+            $this->fail('Tenant access must be denied by default.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
             $this->assertFalse($this->tenancy->initialized);
         }
     }

@@ -19,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
@@ -32,6 +33,9 @@ class DataQueryService
     protected bool $cacheEnabled = true;
     protected bool $forceDisableCacheForDataSource = true;
     protected ?string $executionConnectionName = null;
+
+    /** @var array<int, mixed> positional bindings for the query being built */
+    protected array $queryBindings = [];
 
     public function __construct(
         protected DynamicVariableParser $runtimeVariableParser,
@@ -48,12 +52,24 @@ class DataQueryService
     {
         try {
             $this->cacheEnabled = ! $this->forceDisableCacheForDataSource;
+            $usesCustomQuery = (bool) $dataSource->use_custom_query && trim((string) $dataSource->custom_query) !== '';
+
+            // Re-check stored SQL at runtime (imports or old rows may predate the guard).
+            if ($usesCustomQuery && ! DataSource::validateQuery((string) $dataSource->custom_query)) {
+                return response()->json([
+                    'error' => 'This data source query is not allowed.',
+                    'message' => 'This data source query is not allowed.',
+                ], 422);
+            }
+
             $dataSource->loadMissing(['parameters', 'hooks']);
             $this->applyBeforeExecuteHooks($request, $dataSource);
 
+            $connectionName = $this->resolveExecutionConnectionName($request);
+
             $definition = [
                 'identifier' => $cacheKeyPrefix,
-                'connection_name' => $this->resolveExecutionConnectionName($request),
+                'connection_name' => $usesCustomQuery ? DatabaseConnection::queryConnectionName($connectionName) : $connectionName,
                 'parameters' => $dataSource->parameters->map(function ($param): array {
                     return [
                         'name' => $param->param_name,
@@ -65,14 +81,14 @@ class DataQueryService
                 })->all(),
                 'use_custom_query' => (bool) $dataSource->use_custom_query,
                 'use_soft_delete' => (bool) $dataSource->use_soft_delete,
-                'custom_query' => $this->parseRuntimeValue($dataSource->custom_query),
-                'table_name' => $this->parseRuntimeValue($dataSource->table_name),
+                'custom_query' => $dataSource->custom_query,
+                'table_name' => $this->resolveIdentifierTemplate($dataSource->table_name, true),
                 'columns' => $this->normalizeColumns($dataSource->columns),
-                'debug_index_table' => $this->parseRuntimeValue($dataSource->table_name),
+                'debug_index_table' => $this->resolveIdentifierTemplate($dataSource->table_name, true),
                 'response_type' => $this->normalizeResponseType($dataSource->response_type ?? 'array'),
                 'custom_parameters' => $this->syncCustomParameters(
                     $this->normalizeCustomParameters($dataSource->custom_parameters ?? []),
-                    (string) $this->parseRuntimeValue($dataSource->custom_query)
+                    (string) $dataSource->custom_query
                 ),
             ];
 
@@ -121,6 +137,8 @@ class DataQueryService
     public function execute(Request $request, array $definition, ?DataSource $dataSource = null): JsonResponse
     {
         $previousExecutionConnectionName = $this->executionConnectionName;
+        $previousBindings = $this->queryBindings;
+        $this->queryBindings = [];
         $this->executionConnectionName = $this->normalizeConnectionName($definition['connection_name'] ?? $this->resolveExecutionConnectionName($request));
 
         try {
@@ -141,13 +159,12 @@ class DataQueryService
 
             if (!empty($definition['custom_query'])) {
                 try {
+                    // Conditional blocks first (they insert no values), then ONE pass
+                    // over the template so substituted values are never re-scanned.
                     $definition['custom_query'] = $this->ensureStringQuery(
-                        $this->applyCustomParameterPlaceholders(
+                        $this->applyQueryPlaceholders(
                             $this->applyConditionalBlocks(
-                                $this->applyRouteParameterPlaceholders(
-                                    (string) $this->parseRuntimeValue($definition['custom_query']),
-                                    $request
-                                ),
+                                (string) $definition['custom_query'],
                                 $request
                             ),
                             $request,
@@ -161,7 +178,7 @@ class DataQueryService
 
             if (!empty($definition['table_name'])) {
                 try {
-                    $definition['table_name'] = $this->ensureStringQuery($this->parseRuntimeValue($definition['table_name']));
+                    $definition['table_name'] = $this->ensureStringQuery($this->resolveIdentifierTemplate($definition['table_name'], true));
                 } catch (\InvalidArgumentException $e) {
                     return response()->json(['error' => $e->getMessage(), 'message' => $e->getMessage()], 422);
                 }
@@ -170,7 +187,7 @@ class DataQueryService
             if (!empty($definition['columns']) && is_array($definition['columns'])) {
                 try {
                     foreach ($definition['columns'] as $key => $column) {
-                        $definition['columns'][$key] = $this->ensureStringQuery($this->parseRuntimeValue($column));
+                        $definition['columns'][$key] = $this->ensureStringQuery($this->resolveIdentifierTemplate($column));
                     }
                 } catch (\InvalidArgumentException $e) {
                     return response()->json(['error' => $e->getMessage(), 'message' => $e->getMessage()], 422);
@@ -181,6 +198,7 @@ class DataQueryService
                 return response()->json(['error' => 'Data source not found', 'message' => 'Data source not found'], 422);
             }
 
+            $startedAt = microtime(true);
             $softDeleteClause = $this->resolveSoftDeleteClause($definition);
 
             [$queryCount, $query] = $this->buildBaseQueries($definition);
@@ -190,19 +208,6 @@ class DataQueryService
                 $query .= $softDeleteClause;
             }
 
-            Log::debug('DataSource query build', [
-                'identifier' => $definition['identifier'] ?? null,
-                'dataSourceCode' => $request->attributes->get('datasources.data_source_code'),
-                'routePattern' => $request->attributes->get('datasources.route_pattern'),
-                'detectedParameters' => $request->attributes->get('datasources.detected_parameters', []),
-                'original_sql_count' => $queryCount,
-                'original_sql' => $query,
-                'route_params' => $request->route() ? $request->route()->parameters() : [],
-                'request_params' => $request->all(),
-                'request_all' => $request->all(),
-                'detected_placeholders' => $this->extractCustomParameterNames($query),
-                'bindings' => [],
-            ]);
 
             $appliedFilters = [];
 
@@ -213,8 +218,8 @@ class DataQueryService
             }
 
                 $operator = $this->normalizeFilterOperator((string) ($parameter['operator'] ?? '='));
+                // Defaults were runtime-parsed when the definition was built; request input is never parsed.
                 $rawValue = $this->resolveFilterValue($request, $field, $parameter['default']);
-                $rawValue = $this->parseRuntimeValue($rawValue);
             if ($rawValue === null || $rawValue === '') {
                 if (($parameter['required'] ?? false) === true) {
                     return response()->json([
@@ -249,10 +254,10 @@ class DataQueryService
             }
 
             $cacheKey = $this->cachePrefixForExecution($definition['identifier'] . '_query_' . md5(
-            $query . '|' . $queryCount . '|' . json_encode($appliedFilters) . '|' . ($request->page ?? '0') . '|' . ($request->per_page ?? '0')
+            $query . '|' . $queryCount . '|' . json_encode($this->queryBindings) . '|' . json_encode($appliedFilters) . '|' . ($request->page ?? '0') . '|' . ($request->per_page ?? '0')
             ));
 
-            if (!empty($request->isDebug) && $request->isDebug) {
+            if ($this->debugAllowed($request)) {
                 $result = $this->runQueryDirectly($queryCount, $query, $request, $definition);
             } elseif (! $this->cacheEnabled) {
                 $result = $this->runQueryDirectly($queryCount, $query, $request, $definition);
@@ -268,14 +273,11 @@ class DataQueryService
 
             $result = $this->normalizeResultJsonColumns($result, $definition);
 
-            Log::debug('DataSource query final', [
+            // Ids and timing only: SQL, bindings and request data may hold personal data.
+            Log::debug('DataSource query executed', [
                 'identifier' => $definition['identifier'] ?? null,
                 'dataSourceCode' => $request->attributes->get('datasources.data_source_code'),
-                'routePattern' => $request->attributes->get('datasources.route_pattern'),
-                'detectedParameters' => $request->attributes->get('datasources.detected_parameters', []),
-                'final_sql_count' => $queryCount,
-                'final_sql' => $query,
-                'bindings' => [],
+                'duration_ms' => (int) round((microtime(true) - $startedAt) * 1000),
             ]);
 
             $responsePayload = $this->buildResponsePayload(
@@ -295,6 +297,7 @@ class DataQueryService
             return response()->json(['error' => $e->getMessage(), 'message' => $e->getMessage()], 422);
         } finally {
             $this->executionConnectionName = $previousExecutionConnectionName;
+            $this->queryBindings = $previousBindings;
         }
     }
 
@@ -519,105 +522,106 @@ class DataQueryService
     }
 
     /**
-     * Replace route-style placeholders such as {customer_id} with request values.
+     * Replace {route} and :custom placeholders in a single pass over the
+     * template, so a substituted value is never scanned for placeholders again.
      *
-     * @param string $query
-     * @param Request $request
-     * @return string
+     * @param array<int, mixed> $customParameters
      */
-    protected function applyRouteParameterPlaceholders(string $query, Request $request): string
+    protected function applyQueryPlaceholders(string $query, Request $request, array $customParameters): string
     {
-        $pattern = '/\{([a-zA-Z0-9_]+)\}/';
+        $definitions = $this->assertCustomParametersDefined($query, $customParameters);
 
-        if (preg_match($pattern, $query) !== 1) {
-            return $query;
-        }
-
+        // {{ runtime }} first: it also contains a {route}-shaped token.
         return preg_replace_callback(
-            $pattern,
-            function (array $matches) use ($request): string {
-                $key = $matches[1];
-                $value = $request->input($key);
+            '/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}|\{([a-zA-Z0-9_]+)\}|(?<!:):([A-Za-z_][A-Za-z0-9_]*)\b/',
+            function (array $matches) use ($request, $definitions): string {
+                if (($matches[1] ?? '') !== '') {
+                    [$isIdentifier, $value] = $this->runtimeVariableParser->resolveForSql($matches[1]);
 
-                if ($value === null || $value === '') {
-                    $value = $request->route($key);
+                    return $isIdentifier ? $value : $this->bindValue($value);
                 }
 
-                if ($value === null || $value === '') {
-                    throw new \InvalidArgumentException("Missing route parameter: {$key}");
-                }
-
-                Log::debug('DataSource route placeholder resolved', [
-                    'field' => $key,
-                    'value' => $value,
-                    'source' => $request->input($key) !== null && $request->input($key) !== ''
-                        ? 'request_input'
-                        : 'route_parameter',
-                ]);
-
-                return $this->quoteSqlValue($value);
+                return ($matches[3] ?? '') !== ''
+                    ? $this->bindValue($this->resolveCustomPlaceholderValue($matches[3], $request, $definitions))
+                    : $this->bindValue($this->resolveRoutePlaceholderValue($matches[2], $request));
             },
             $query
         ) ?? $query;
     }
 
     /**
-     * Replace custom parameters such as :keyword using query/body values.
-     *
-     * @param string $query
-     * @param Request $request
-     * @param array<int, mixed> $customParameters
-     * @return string
+     * Register a positional binding and return its marker.
      */
-    protected function applyCustomParameterPlaceholders(string $query, Request $request, array $customParameters): string
+    protected function bindValue(mixed $value): string
+    {
+        if (is_bool($value)) {
+            $value = (int) $value;
+        }
+
+        if ($value !== null && ! is_scalar($value) && ! $value instanceof \Stringable) {
+            throw new \InvalidArgumentException('Query parameter values must be scalar.');
+        }
+
+        $this->queryBindings[] = $value instanceof \Stringable ? (string) $value : $value;
+
+        return '?';
+    }
+
+    /**
+     * @param array<int, mixed> $customParameters
+     * @return array<string, array<string, mixed>>
+     */
+    protected function assertCustomParametersDefined(string $query, array $customParameters): array
     {
         $definitions = $this->normalizeCustomParameters($customParameters);
-        $usedParameters = $this->extractCustomParameterNames($query);
 
-        Log::debug('DataSource custom placeholder scan', [
-            'query' => $query,
-            'detected_placeholders' => $usedParameters,
-            'custom_parameters' => array_keys($definitions),
-        ]);
-
-        foreach ($usedParameters as $name) {
+        foreach ($this->extractCustomParameterNames($query) as $name) {
             if (! array_key_exists($name, $definitions)) {
                 throw new \InvalidArgumentException("Custom parameter \"{$name}\" is not defined.");
             }
         }
 
-        return preg_replace_callback(
-            '/(?<!:):([A-Za-z_][A-Za-z0-9_]*)\b/',
-            function (array $matches) use ($request, $definitions): string {
-                $name = $matches[1];
-                $definition = $definitions[$name] ?? null;
+        return $definitions;
+    }
 
-                if (! is_array($definition)) {
-                    throw new \InvalidArgumentException("Custom parameter \"{$name}\" is not defined.");
-                }
+    protected function resolveRoutePlaceholderValue(string $key, Request $request): mixed
+    {
+        $value = $request->input($key);
 
-                $value = $this->resolveRequestValue($request, $name);
+        if ($value === null || $value === '') {
+            $value = $request->route($key);
+        }
 
-                if (($value === null || $value === '') && array_key_exists('default', $definition)) {
-                    $value = $definition['default'];
-                }
+        if ($value === null || $value === '') {
+            throw new \InvalidArgumentException("Missing route parameter: {$key}");
+        }
 
-                if (($value === null || $value === '') && ! empty($definition['required'])) {
-                    throw new \InvalidArgumentException("Custom parameter \"{$name}\" is required.");
-                }
+        return $value;
+    }
 
-                $value = $this->parseRuntimeValue($value);
-                $value = $this->formatCustomParameterValue($definition['type'] ?? 'string', $value);
+    /**
+     * @param array<string, array<string, mixed>> $definitions
+     */
+    protected function resolveCustomPlaceholderValue(string $name, Request $request, array $definitions): mixed
+    {
+        $definition = $definitions[$name] ?? null;
 
-                Log::debug('DataSource custom placeholder resolved', [
-                    'field' => $name,
-                    'value' => $value,
-                ]);
+        if (! is_array($definition)) {
+            throw new \InvalidArgumentException("Custom parameter \"{$name}\" is not defined.");
+        }
 
-                return $this->quoteSqlValue($value);
-            },
-            $query
-        ) ?? $query;
+        $value = $this->resolveRequestValue($request, $name);
+
+        // Only the admin-defined default may contain {{ runtime }} tokens; request input never is parsed.
+        if (($value === null || $value === '') && array_key_exists('default', $definition)) {
+            $value = $this->parseRuntimeValue($definition['default']);
+        }
+
+        if (($value === null || $value === '') && ! empty($definition['required'])) {
+            throw new \InvalidArgumentException("Custom parameter \"{$name}\" is required.");
+        }
+
+        return $this->formatCustomParameterValue($definition['type'] ?? 'string', $value);
     }
 
     /**
@@ -881,9 +885,9 @@ class DataQueryService
             }
             if (!empty($request->page)) {
                 if (empty($queryCount)) {
-                    $count = count($connection->select($query));
+                    $count = count($connection->select($query, $this->queryBindings));
                 } else {
-                    $dataCount = $connection->select($queryCount);
+                    $dataCount = $connection->select($queryCount, $this->queryBindings);
                     $count = $dataCount[0]->aggregate;
                 }
 
@@ -894,27 +898,27 @@ class DataQueryService
                     ->resolve($this->executionConnectionName)
                     ->compilePaginatedQuery($query, (int) $start, (int) $perPage);
 
-                $data = $connection->select($query);
+                $data = $connection->select($query, $this->queryBindings);
                 $dataResult = $this->paginate($data, $count, $perPage, $request->page);
             } else {
-                $data = $connection->select($query);
+                $data = $connection->select($query, $this->queryBindings);
                 $dataResult = ['data' => $data];
             }
 
-            if (!empty($request->isDebug) && $request->isDebug) {
+            if ($this->debugAllowed($request)) {
                 $driver = $this->databaseDriverResolver->resolve($this->executionConnectionName);
                 $explainQuery = $this->ensureStringQuery($driver->compileExplainQuery($query));
-                $dataExplain = $connection->select($explainQuery);
+                $dataExplain = $connection->select($explainQuery, $this->queryBindings);
 
                 if (!empty($definition['use_custom_query'])) {
-                    $custom = collect(['data_index' => [], 'data_explain' => $dataExplain, 'query_sql' => $query]);
+                    $custom = collect(['data_index' => [], 'data_explain' => $dataExplain, 'query_sql' => $query, 'query_bindings' => $this->queryBindings]);
                     $dataResult = $custom->merge($dataResult);
                 } else {
                     $dataIndex = $this->databaseMetadataProvider->listIndexes(
                         (string) $definition['debug_index_table'],
                         $this->executionConnectionName
                     );
-                    $custom = collect(['data_index' => $dataIndex, 'data_explain' => $dataExplain, 'query_sql' => $query]);
+                    $custom = collect(['data_index' => $dataIndex, 'data_explain' => $dataExplain, 'query_sql' => $query, 'query_bindings' => $this->queryBindings]);
                     $dataResult = $custom->merge($dataResult);
                 }
             }
@@ -923,8 +927,31 @@ class DataQueryService
         } catch (\InvalidArgumentException $e) {
             throw $e;
         } catch (\Exception $e) {
-            return ['error' => $e->getMessage()];
+            // Database errors can reveal schema/SQL; log them, return a generic message.
+            Log::error('Data source query failed.', ['exception' => $e]);
+
+            return ['error' => config('app.debug') ? $e->getMessage() : 'The data source query could not be executed.'];
         }
+    }
+
+    /**
+     * EXPLAIN/SQL output (isDebug=1) only with app.debug and the debug permission.
+     */
+    protected function debugAllowed(Request $request): bool
+    {
+        if (! filter_var($request->input('isDebug', false), FILTER_VALIDATE_BOOLEAN) || ! config('app.debug')) {
+            return false;
+        }
+
+        $ability = config('datasources.permissions.data_sources_debug');
+
+        if (! is_string($ability) || $ability === '') {
+            return true;
+        }
+
+        $user = $request->user();
+
+        return $user !== null && Gate::forUser($user)->allows($ability);
     }
 
     /**
@@ -1081,13 +1108,17 @@ class DataQueryService
         $operator = $driver->normalizeLikeOperator($this->normalizeFilterOperator($operator));
 
         return match ($operator) {
-            '=', '!=', '>', '<', '>=', '<=' => ' AND ' . $column . ' ' . $operator . ' ' . $this->quoteSqlValue($value),
-            'LIKE' => ' AND ' . $column . ' LIKE ' . $this->quoteSqlValue('%' . (string) $value . '%'),
-            'NOT LIKE' => ' AND ' . $column . ' NOT LIKE ' . $this->quoteSqlValue('%' . (string) $value . '%'),
-            'ILIKE' => ' AND ' . $column . ' ILIKE ' . $this->quoteSqlValue('%' . (string) $value . '%'),
-            'NOT ILIKE' => ' AND ' . $column . ' NOT ILIKE ' . $this->quoteSqlValue('%' . (string) $value . '%'),
-            default => ' AND ' . $column . ' = ' . $this->quoteSqlValue($value),
+            '=', '!=', '>', '<', '>=', '<=' => ' AND ' . $column . ' ' . $operator . ' ' . $this->bindValue($value),
+            'LIKE', 'NOT LIKE', 'ILIKE', 'NOT ILIKE' => ' AND ' . $column . ' ' . $operator . ' '
+                . $this->bindValue('%' . $this->escapeLike((string) $value) . '%') . " ESCAPE '!'",
+            default => ' AND ' . $column . ' = ' . $this->bindValue($value),
         };
+    }
+
+    /** Treat %, _ (and the escape char) in user input literally; pairs with ESCAPE '!'. */
+    protected function escapeLike(string $value): string
+    {
+        return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value);
     }
 
     /**
@@ -1105,31 +1136,6 @@ class DataQueryService
         }
 
         return $operator;
-    }
-
-    /**
-     * Quote a SQL literal value using the active package connection.
-     *
-     * @param mixed $value
-     * @return string
-     */
-    protected function quoteSqlValue(mixed $value): string
-    {
-        if ($value === null) {
-            return 'NULL';
-        }
-
-        if (is_bool($value)) {
-            return $value ? '1' : '0';
-        }
-
-        if (is_int($value) || is_float($value)) {
-            return (string) $value;
-        }
-
-        $quoted = DatabaseConnection::connection($this->executionConnectionName)->getPdo()->quote((string) $value);
-
-        return $quoted !== false ? $quoted : "'" . str_replace("'", "''", (string) $value) . "'";
     }
 
     /**
@@ -1304,11 +1310,11 @@ class DataQueryService
                 throw new \RuntimeException("Before execute hook class not found: {$hookClass}");
             }
 
-            $instance = app($hookClass);
-
-            if (! $instance instanceof DataSourceBeforeExecuteHookInterface) {
+            if (! is_subclass_of($hookClass, DataSourceBeforeExecuteHookInterface::class)) {
                 throw new \RuntimeException("Before execute hook must implement " . DataSourceBeforeExecuteHookInterface::class);
             }
+
+            $instance = app($hookClass);
 
             $instance->handle($payload, $dataSource, $request);
         }
@@ -1340,11 +1346,11 @@ class DataQueryService
                 throw new \RuntimeException("After execute hook class not found: {$hookClass}");
             }
 
-            $instance = app($hookClass);
-
-            if (! $instance instanceof AfterExecuteHookInterface) {
+            if (! is_subclass_of($hookClass, AfterExecuteHookInterface::class)) {
                 throw new \RuntimeException("After execute hook must implement " . AfterExecuteHookInterface::class);
             }
+
+            $instance = app($hookClass);
 
             $data = $instance->handle($request, $dataSource, $data);
         }
@@ -1629,6 +1635,34 @@ class DataQueryService
         }
 
         return $normalized;
+    }
+
+    /**
+     * Resolve {{ runtime }} tokens inside a table/column name. Only variables registered
+     * as "identifier" (identifier-shaped) or integer values may be inlined; a resolved
+     * table name must be a plain (optionally schema-qualified) identifier.
+     */
+    protected function resolveIdentifierTemplate(mixed $value, bool $isTable = false): mixed
+    {
+        if (! is_string($value) || ! str_contains($value, '{{')) {
+            return $value;
+        }
+
+        $resolved = preg_replace_callback('/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/', function (array $matches): string {
+            [$isIdentifier, $resolved] = $this->runtimeVariableParser->resolveForSql($matches[1]);
+
+            if ($isIdentifier || is_int($resolved)) {
+                return (string) $resolved;
+            }
+
+            throw new \InvalidArgumentException("Runtime variable \"{$matches[1]}\" must be registered as an identifier to be used in a table or column name.");
+        }, $value) ?? $value;
+
+        if ($isTable && preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$/', $resolved) !== 1) {
+            throw new \InvalidArgumentException('Resolved table name is not a valid identifier.');
+        }
+
+        return $resolved;
     }
 
     protected function parseRuntimeValue(mixed $value): mixed

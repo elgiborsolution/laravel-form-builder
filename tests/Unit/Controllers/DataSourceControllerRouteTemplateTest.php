@@ -22,6 +22,7 @@ class DataSourceControllerRouteTemplateTest extends TestCase
         $container = new \Illuminate\Container\Container();
         $container->instance('log', new \Psr\Log\NullLogger());
         \Illuminate\Support\Facades\Facade::clearResolvedInstances();
+        $container->instance('log', new \Psr\Log\NullLogger());
         \Illuminate\Support\Facades\Facade::setFacadeApplication($container);
     }
 

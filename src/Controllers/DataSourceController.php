@@ -1,6 +1,7 @@
 <?php
 namespace ESolution\DataSources\Controllers;
 
+use ESolution\DataSources\Support\SafeError;
 use ESolution\DataSources\Contracts\AfterExecuteHookInterface;
 use ESolution\DataSources\Contracts\DataSourceBeforeExecuteHookInterface;
 use ESolution\DataSources\Exceptions\ApiHookException;
@@ -11,6 +12,7 @@ use ESolution\DataSources\Services\DataQueryService;
 use ESolution\DataSources\Services\CustomQueryService;
 use ESolution\DataSources\Support\Concerns\AppliesSearchFilter;
 use ESolution\DataSources\Support\DatabaseConnection;
+use ESolution\DataSources\Support\HookGeneration;
 use ESolution\DataSources\Support\DataSourceConnectionScope;
 use ESolution\DataSources\Support\DatabaseMetadataProvider;
 use ESolution\DataSources\Rules\DoesNotEndWithImport;
@@ -140,8 +142,6 @@ class DataSourceController extends Controller
    */
   public function import(Request $request)
   {
-    Log::info('IMPORT START', ['payload' => $request->all()]);
-
     $rows = $request->input('rows');
 
     if (is_string($rows)) {
@@ -161,7 +161,6 @@ class DataSourceController extends Controller
     }
 
     Log::info('ROWS COUNT', ['count' => count($rows ?? [])]);
-    Log::info('ROWS DATA', ['rows' => $rows]);
 
     $validation = Validator::make(['rows' => $rows], [
       'rows' => ['required', 'array'],
@@ -199,11 +198,6 @@ class DataSourceController extends Controller
 
     foreach ($rows as $index => $row) {
         $rowNumber = $index + 1;
-
-        Log::info('INSERT ROW', [
-          'row_number' => $rowNumber,
-          'row' => $row,
-        ]);
 
         if (! is_array($row)) {
           $summary['failed']++;
@@ -344,7 +338,7 @@ class DataSourceController extends Controller
           $summary['failed']++;
           $errors[] = [
             'row' => $rowNumber,
-            'message' => $exception->getMessage(),
+            'message' => SafeError::message($exception),
           ];
           throw $exception;
         }
@@ -361,7 +355,7 @@ class DataSourceController extends Controller
 
       return response()->json([
         'message' => 'Import failed',
-        'error' => $exception->getMessage(),
+        'error' => SafeError::message($exception),
       ], 500);
     }
 
@@ -1443,8 +1437,7 @@ class DataSourceController extends Controller
       Log::debug('DataSource route resolution', [
         'dataSourceCode' => (string) $id,
         'routePattern' => (string) $dataSource->name,
-        'detectedParameters' => $routeParameters,
-        'request_all' => $request->all(),
+        'detectedParameters' => $routeParameterNames,
       ]);
 
       if ($routeParameters !== []) {
@@ -1872,6 +1865,7 @@ class DataSourceController extends Controller
       return true;
     }
 
+    HookGeneration::authorize();
     File::ensureDirectoryExists(dirname($classPath));
 
     $content = <<<PHP
@@ -1929,6 +1923,7 @@ PHP;
       return true;
     }
 
+    HookGeneration::authorize();
     File::ensureDirectoryExists(dirname($classPath));
 
     $content = <<<PHP

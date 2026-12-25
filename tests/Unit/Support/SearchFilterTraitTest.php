@@ -4,13 +4,11 @@ namespace ESolution\DataSources\Tests\Unit\Support;
 
 use ESolution\DataSources\Support\Concerns\AppliesSearchFilter;
 use Illuminate\Http\Request;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class SearchFilterTraitTest extends TestCase
 {
-    /**
-     * @dataProvider searchProvider
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('searchProvider')]
     public function test_it_filters_loaded_rows_by_search_term(array $rows, string $search, array $expected): void
     {
         $request = Request::create('/test', 'GET', ['search' => $search]);

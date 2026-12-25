@@ -3,7 +3,7 @@
 namespace ESolution\DataSources\Tests\Unit\Services;
 
 use ESolution\DataSources\Services\Import\ImportRecordProcessor;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 use ReflectionClass;
 
 class ImportRecordProcessorWorksheetRowsTest extends TestCase

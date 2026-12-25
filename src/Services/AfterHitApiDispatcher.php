@@ -103,7 +103,8 @@ class AfterHitApiDispatcher
         $eventClass = \App\Events\AfterRunnerApiBuiderEvent::class;
 
         if (class_exists($eventClass)) {
-            return $eventClass;
+            // Resolve class aliases: the dispatcher matches listeners by the real class name.
+            return (new \ReflectionClass($eventClass))->getName();
         }
 
         return AfterRunnerApiBuiderEvent::class;

@@ -16,7 +16,7 @@ use ESolution\DataSources\Tests\Support\FakeRuntimeVariableRegistry;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Http\Request;
 use Illuminate\Pipeline\Pipeline;
-use PHPUnit\Framework\TestCase;
+use ESolution\DataSources\Tests\TestCase;
 
 class ApiControllerCreateOrUpdateTest extends TestCase
 {

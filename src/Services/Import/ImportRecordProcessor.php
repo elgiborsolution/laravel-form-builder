@@ -5,6 +5,7 @@ namespace ESolution\DataSources\Services\Import;
 use ESolution\DataSources\Exceptions\InvalidRuntimeVariableException;
 use ESolution\DataSources\Exceptions\ImportHookException;
 use ESolution\DataSources\Exceptions\ImportRowValidationException;
+use ESolution\DataSources\Contracts\ImportAfterExecuteHookInterface;
 use ESolution\DataSources\Contracts\ImportBeforeExecuteHookInterface;
 use ESolution\DataSources\Models\ImportConfig;
 use ESolution\DataSources\Models\ImportTable;
@@ -1114,6 +1115,10 @@ class ImportRecordProcessor
             if ($targetColumn === '') {
                 continue;
             }
+            // Stored configs predating save-time schema validation: never pass aliases/expressions on.
+            if (! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $targetColumn)) {
+                throw new \InvalidArgumentException("Invalid import column '{$targetColumn}'.");
+            }
 
             $resolved = $this->resolveDescriptorValue($descriptor, $rowData, $context);
             $resolved = $this->normalizeImportedValue($resolved);
@@ -1828,29 +1833,7 @@ class ImportRecordProcessor
 
     protected function applyBeforeExecuteHook(ImportConfig $config, array &$data, Request $request): void
     {
-        $hook = trim((string) ($config->before_execute_hook ?? ''));
-        if ($hook === '' || ! class_exists($hook)) {
-            return;
-        }
-
-        $instance = app($hook);
-        if (method_exists($instance, 'handle')) {
-            if ($instance instanceof ImportBeforeExecuteHookInterface) {
-                $instance->handle($data, $config, $request);
-                return;
-            }
-
-            // Preserve compatibility with older Import hooks that were called
-            // once per worksheet instead of receiving the complete dataset.
-            foreach ((array) ($data['masters'] ?? []) as &$master) {
-                $instance->handle($master['parent'], $config, $request);
-                foreach ($master['children'] as &$rows) {
-                    $instance->handle($rows, $config, $request);
-                }
-                unset($rows);
-            }
-            unset($master);
-        }
+        $this->applyBeforeHook(trim((string) ($config->before_execute_hook ?? '')), $config, $data, $request);
     }
 
     protected function applyAfterExecuteHook(ImportConfig $config, Request $request, array $summary): array
@@ -1894,6 +1877,10 @@ class ImportRecordProcessor
     {
         if ($hook === '' || ! class_exists($hook)) {
             return;
+        }
+
+        if (! is_subclass_of($hook, ImportBeforeExecuteHookInterface::class)) {
+            throw new \LogicException('Import before hook must implement ' . ImportBeforeExecuteHookInterface::class . '.');
         }
 
         $instance = app($hook);
@@ -1959,6 +1946,11 @@ class ImportRecordProcessor
     {
         if ($hook === '' || ! class_exists($hook)) {
             return $data;
+        }
+
+        // Check the class name before the container instantiates it.
+        if (! is_subclass_of($hook, ImportAfterExecuteHookInterface::class)) {
+            throw new \LogicException('Import after hook must implement ' . ImportAfterExecuteHookInterface::class . '.');
         }
 
         $instance = app($hook);

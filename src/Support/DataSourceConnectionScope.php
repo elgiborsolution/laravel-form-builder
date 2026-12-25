@@ -106,28 +106,32 @@ class DataSourceConnectionScope
 
     protected function authorizeTenantAccess(Request $request, object $tenant): void
     {
+        // Auth middleware always runs first and sets the guard used by $request->user().
         $user = $request->user();
-        if ($user === null && $request->bearerToken()) {
-            $user = $request->user('api');
-        }
         if ($user === null) {
             throw new UnauthorizedHttpException('Bearer', 'Authentication is required to access a tenant database.');
         }
-        // Management middleware remains the default access boundary. Honor host
-        // tenant restrictions before initializing or inspecting the selected database.
-        if (! app()->bound(Gate::class)) {
-            return;
-        }
-        $gate = app(Gate::class)->forUser($user);
+        // Deny by default: the user must be shown to belong to the tenant through
+        // the host gate, a tenant policy, or a matching user tenant attribute.
+        $gate = app()->bound(Gate::class) ? app(Gate::class)->forUser($user) : null;
         try {
-            if ($gate->has('datasources.select-tenant')) {
+            if ($gate !== null && $gate->has('datasources.select-tenant')) {
                 $gate->authorize('datasources.select-tenant', $tenant);
-            } elseif (($policy = $gate->getPolicyFor($tenant)) && method_exists($policy, 'view')) {
+                return;
+            }
+            if ($gate !== null && ($policy = $gate->getPolicyFor($tenant)) && method_exists($policy, 'view')) {
                 $gate->authorize('view', $tenant);
+                return;
             }
         } catch (AuthorizationException $exception) {
             // Preserve denial status even in hosts with custom API exception handlers.
             throw new HttpException($exception->status() ?: 403, $exception->getMessage(), $exception);
+        }
+
+        $attribute = (string) config('datasources.tenancy.user_tenant_attribute', 'tenant_id');
+        $userTenant = $attribute !== '' ? data_get($user, $attribute) : null;
+        if ($userTenant === null || (string) $userTenant !== (string) $tenant->getTenantKey()) {
+            throw new HttpException(403, 'You are not allowed to access this tenant.');
         }
     }
 }

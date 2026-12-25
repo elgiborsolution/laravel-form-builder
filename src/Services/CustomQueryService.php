@@ -5,6 +5,7 @@ namespace ESolution\DataSources\Services;
 use ESolution\DataSources\Models\DataSource;
 use ESolution\DataSources\Services\Runtime\DynamicVariableParser;
 use ESolution\DataSources\Support\DatabaseConnection;
+use Illuminate\Support\Facades\Log;
 
 class CustomQueryService
 {
@@ -100,7 +101,16 @@ class CustomQueryService
      */
     protected function inspect(string $query, ?string $connectionName = null, array $customParameters = []): array
     {
-        $query = $this->runtimeVariableParser->parse($query);
+        // Check the stored template too: dummy substitution below hides quoted placeholders.
+        if (trim($query) !== '' && ($violation = DataSource::queryViolation($query)) !== null) {
+            throw new \InvalidArgumentException($violation);
+        }
+
+        // Same rule as runtime: only registered identifiers are inlined; values get a dummy literal.
+        $query = $this->runtimeVariableParser->parseSql(
+            $query,
+            static fn (mixed $value): string => is_int($value) || is_float($value) ? (string) $value : "'1'"
+        );
         $query = $this->replaceRoutePlaceholders((string) $query);
         $syncedCustomParameters = $this->syncCustomParameters($customParameters, (string) $query);
         $query = $this->applyConditionalBlocks((string) $query, []);
@@ -111,11 +121,11 @@ class CustomQueryService
             throw new \InvalidArgumentException('Query is required.');
         }
 
-        if (! DataSource::validateQuery($normalizedQuery)) {
-            throw new \InvalidArgumentException('Only SELECT queries are allowed.');
+        if (($violation = DataSource::queryViolation($normalizedQuery)) !== null) {
+            throw new \InvalidArgumentException($violation);
         }
 
-        $connection = DatabaseConnection::connection($connectionName);
+        $connection = DatabaseConnection::connection(DatabaseConnection::queryConnectionName($connectionName));
         $sql = sprintf('SELECT * FROM (%s) AS query_validation WHERE 1=0', $normalizedQuery);
 
         $statement = $connection->getPdo()->prepare($sql);
@@ -359,6 +369,14 @@ class CustomQueryService
 
     protected function normalizeExceptionMessage(\Throwable $exception): string
     {
+        // Our own validation messages are safe; database errors may leak schema
+        // details, so they are logged and replaced unless app.debug is on.
+        if (! $exception instanceof \InvalidArgumentException && ! config('app.debug')) {
+            Log::warning('Data source query validation failed.', ['exception' => $exception]);
+
+            return 'The query could not be executed. Check the SQL syntax, tables and columns.';
+        }
+
         $message = trim($exception->getMessage());
 
         return $message !== '' ? $message : 'Invalid query.';

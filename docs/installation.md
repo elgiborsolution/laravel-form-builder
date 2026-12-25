@@ -117,12 +117,13 @@ DATASOURCES_ROUTE_PREFIX=api
 DATASOURCES_ROUTE_VERSION=
 ```
 
-If you use tenancy, the tenant middleware is also configured here:
+If you use tenancy (stancl/tenancy), tenant routes are configured here. Tenants are
+selected after authentication through `DataSourceConnectionScope` (see README "Security"):
 
 ```php
 'tenant' => [
     'enabled' => true,
-    'initialize_middleware' => 'Stancl\\Tenancy\\Middleware\\InitializeTenancyByRequestData',
+    'middleware' => ['api', 'auth:api'],
 ]
 ```
 

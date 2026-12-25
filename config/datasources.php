@@ -46,6 +46,11 @@ return [
     'upload_storage' => [
         'disk' => env('LARAVEL_FORM_BUILDER_UPLOAD_DISK', env('FILESYSTEM_DISK', 'local')),
         'base_path' => env('LARAVEL_FORM_BUILDER_UPLOAD_BASE_PATH', 'uploads/general'),
+        // Used when an Upload Builder config has no allowed_extensions.
+        'default_allowed_extensions' => [
+            'jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'csv', 'txt',
+            'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
+        ],
     ],
 
     'routes' => [
@@ -53,8 +58,10 @@ return [
         'version' => env('DATASOURCES_ROUTE_VERSION'),
         'name' => 'datasources.',
 
+        // Builder/admin routes. Every route additionally requires the matching
+        // ability from `permissions` below.
         'management' => [
-            'middleware' => ['api'],
+            'middleware' => ['api', 'auth:api'],
             'reserved_paths' => [
                 'data-source',
                 'data-picker',
@@ -64,9 +71,117 @@ return [
             ],
         ],
 
+        // Generated runtime APIs (API Builder, Upload Builder, Import Builder
+        // and data source runtime URLs). Each config's own middlewares are
+        // appended. Set to ['api'] only if you intentionally expose public APIs.
         'dynamic' => [
             'prefix' => null,
-            'middleware' => ['api'],
+            'middleware' => ['api', 'auth:api'],
+        ],
+
+        'tenant' => [
+            'enabled' => true,
+            'middleware' => ['api', 'auth:api'],
         ],
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Tenant access (X-Tenant / database_scope=tenant)
+    |--------------------------------------------------------------------------
+    |
+    | A tenant is only selected when the authenticated user passes the
+    | `datasources.select-tenant` gate, else a Tenant policy `view`, else when
+    | this user attribute equals the tenant key. Otherwise 403.
+    |
+    */
+    'tenancy' => [
+        'user_tenant_attribute' => 'tenant_id',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Permissions (Module.Resource.Action)
+    |--------------------------------------------------------------------------
+    |
+    | Abilities checked with Laravel's `can` middleware on the management
+    | routes. Rename to match your app; set a key to null to skip that check.
+    |
+    */
+    'permissions' => [
+        'data_sources_view' => 'FormBuilder.DataSources.View',
+        'data_sources_create' => 'FormBuilder.DataSources.Create',
+        'data_sources_edit' => 'FormBuilder.DataSources.Edit',
+        'data_sources_delete' => 'FormBuilder.DataSources.Delete',
+        'data_sources_run' => 'FormBuilder.DataSources.Run',
+        'data_sources_debug' => 'FormBuilder.DataSources.Debug',
+        'apis_view' => 'FormBuilder.Apis.View',
+        'apis_create' => 'FormBuilder.Apis.Create',
+        'apis_edit' => 'FormBuilder.Apis.Edit',
+        'apis_delete' => 'FormBuilder.Apis.Delete',
+        'forms_view' => 'FormBuilder.Forms.View',
+        'forms_create' => 'FormBuilder.Forms.Create',
+        'forms_edit' => 'FormBuilder.Forms.Edit',
+        'forms_delete' => 'FormBuilder.Forms.Delete',
+        'imports_view' => 'FormBuilder.Imports.View',
+        'imports_create' => 'FormBuilder.Imports.Create',
+        'imports_edit' => 'FormBuilder.Imports.Edit',
+        'imports_delete' => 'FormBuilder.Imports.Delete',
+        'uploads_view' => 'FormBuilder.Uploads.View',
+        'uploads_create' => 'FormBuilder.Uploads.Create',
+        'uploads_edit' => 'FormBuilder.Uploads.Edit',
+        'uploads_delete' => 'FormBuilder.Uploads.Delete',
+        'tables_view' => 'FormBuilder.Tables.View',
+        'tables_create' => 'FormBuilder.Tables.Create',
+        'tables_edit' => 'FormBuilder.Tables.Edit',
+        'tables_delete' => 'FormBuilder.Tables.Delete',
+        'tables_run' => 'FormBuilder.Tables.Run',
+        'pickers_view' => 'FormBuilder.DataPickers.View',
+        'pickers_create' => 'FormBuilder.DataPickers.Create',
+        'pickers_edit' => 'FormBuilder.DataPickers.Edit',
+        'pickers_delete' => 'FormBuilder.DataPickers.Delete',
+        'hooks_create' => 'FormBuilder.Hooks.Create',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Raw SQL data sources
+    |--------------------------------------------------------------------------
+    |
+    | query_connection: optional read-only connection used to execute custom
+    | SQL data sources (validate/preview and runtime). Strongly recommended:
+    | point it at a DB user with SELECT-only grants.
+    |
+    */
+    'query_connection' => env('LARAVEL_FORM_BUILDER_QUERY_CONNECTION'),
+
+    // Statement timeout (seconds) applied to query_connection; 0 disables.
+    'query_timeout' => (int) env('LARAVEL_FORM_BUILDER_QUERY_TIMEOUT', 15),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Table Builder custom API (outbound HTTP)
+    |--------------------------------------------------------------------------
+    |
+    | External custom API URLs may not resolve to private, loopback, link-local
+    | or metadata addresses unless the host is listed in allowed_hosts.
+    | Redirects are not followed.
+    |
+    */
+    'custom_api' => [
+        'allowed_hosts' => array_filter(explode(',', (string) env('LARAVEL_FORM_BUILDER_CUSTOM_API_ALLOWED_HOSTS', ''))),
+        'timeout' => 20,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Hook class generation
+    |--------------------------------------------------------------------------
+    |
+    | Builders can write hook/listener PHP stubs into app/ and run artisan from
+    | an HTTP request. Disabled by default (enable only in local development);
+    | also requires the `hooks_create` permission.
+    |
+    */
+    'allow_hook_generation' => (bool) env('LARAVEL_FORM_BUILDER_ALLOW_HOOK_GENERATION', false),
 ];

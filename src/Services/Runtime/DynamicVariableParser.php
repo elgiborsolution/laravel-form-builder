@@ -53,6 +53,38 @@ class DynamicVariableParser
         }, $value) ?? $value;
     }
 
+    /**
+     * Resolve a runtime variable for use inside SQL: a raw identifier only when
+     * the variable is registered with type "identifier" and looks like one;
+     * otherwise null and the caller must quote/bind the value.
+     *
+     * @return array{0: bool, 1: mixed} [isIdentifier, value]
+     */
+    public function resolveForSql(string $key): array
+    {
+        $value = $this->resolveVariable($key);
+        $definition = $this->registry->get(trim($key));
+
+        if ($definition !== null && $definition->type === 'identifier'
+            && is_string($value) && preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $value) === 1) {
+            return [true, $value];
+        }
+
+        return [false, $value];
+    }
+
+    /**
+     * Replace {{ var }} tokens in SQL, passing non-identifier values to $quote.
+     */
+    public function parseSql(string $sql, \Closure $quote): string
+    {
+        return preg_replace_callback('/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/', function (array $matches) use ($quote): string {
+            [$isIdentifier, $value] = $this->resolveForSql($matches[1]);
+
+            return $isIdentifier ? $value : $quote($value);
+        }, $sql) ?? $sql;
+    }
+
     public function parseArray(array $values, mixed $default = null): array
     {
         $resolved = [];
