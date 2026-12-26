@@ -95,7 +95,7 @@ class DataSourceController extends Controller
       $query->whereIn('id', $ids);
     }
 
-    $payload = $query->get($columns)
+    $payload = $query->select($columns)->lazy()
       ->map(static function (DataSource $dataSource) use ($columns): array {
         $row = [];
 

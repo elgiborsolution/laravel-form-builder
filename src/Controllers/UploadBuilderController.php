@@ -3,6 +3,7 @@
 namespace ESolution\DataSources\Controllers;
 
 use ESolution\DataSources\Support\SafeError;
+use ESolution\DataSources\Support\PerPage;
 use App\Http\Controllers\Controller;
 use ESolution\DataSources\Http\Requests\UploadBuilderStatusRequest;
 use ESolution\DataSources\Http\Requests\UploadBuilderStoreRequest;
@@ -37,7 +38,7 @@ class UploadBuilderController extends Controller
             $query->where('enabled', filter_var($enabled, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? false);
         }
 
-        $paginator = $query->paginate((int) $request->query('per_page', 10) ?: 10);
+        $paginator = $query->paginate(PerPage::resolve($request->query('per_page')));
 
         return response()->json($paginator);
     }
@@ -70,7 +71,7 @@ class UploadBuilderController extends Controller
         }
 
         $payload = $query
-            ->get()
+            ->lazy()
             ->map(fn (UploadConfig $config): array => $this->serializeUploadConfig($config))
             ->values()
             ->all();

@@ -35,7 +35,6 @@ class DataPickerController extends Controller
 
     // if it has tenant
     if(!empty($headers)){
-        tenancy()->initialize($headers);
         //if the tenant has table
         if(DatabaseConnection::schema()->hasTable('data_pickers')){
           $dataPickerInTenant = DatabaseConnection::table('data_pickers')->orderBy('id')->get();
@@ -201,7 +200,6 @@ class DataPickerController extends Controller
     $queryParams = [];
 
     if(!empty($headers)){
-        tenancy()->initialize($headers);
         $dataPickerInTenant = DatabaseConnection::table('data_pickers')->where('code', $id)->first();
         if(!empty($dataPickerInTenant)) $dataPicker = $dataPickerInTenant;
     }
@@ -246,7 +244,6 @@ class DataPickerController extends Controller
 
     $headers = $request->header('x-tenant');
     if(!empty($headers)){
-        tenancy()->initialize($headers);
         $dataPicker = DatabaseConnection::table('data_pickers')->updateOrInsert(
                                  [ 'code' => $validated['code'] ],
                                  [
@@ -291,7 +288,6 @@ class DataPickerController extends Controller
 
     $headers = $request->header('x-tenant');
     if(!empty($headers)){
-        tenancy()->initialize($headers);
         $dataPickerInTenant = DatabaseConnection::table('data_pickers')->where('code', $id)->first();
         if(empty($dataPickerInTenant)) return response()->json(['error' => 'You not allowed to delete data central'], 400);
 

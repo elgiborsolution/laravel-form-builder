@@ -100,7 +100,7 @@ Set the connection the package should use for its models, queries, and migration
 LARAVEL_FORM_BUILDER_DB_CONNECTION=tenant
 ```
 
-The package falls back to `DB_CONNECTION` when this variable is not set. You can also read the resolved value from config:
+The package falls back to `DB_CONNECTION` when this variable is not set (resolved in `config/datasources.php`, so `php artisan config:cache` is safe). You can also read the resolved value from config:
 
 ```php
 config('datasources.database_connection')
@@ -190,6 +190,10 @@ Requirements: PHP 8.2+, Laravel 12 or 13. `stancl/tenancy` is optional (only nee
   (and the related `artisan make:*` calls) is disabled unless
   `LARAVEL_FORM_BUILDER_ALLOW_HOOK_GENERATION=true` and requires `FormBuilder.Hooks.Create`.
 - Runtime query logs contain ids and timings only, never SQL values or request bodies.
+- **Paging.** Every `per_page` is capped at `datasources.pagination.max_per_page`
+  (`LARAVEL_FORM_BUILDER_MAX_PER_PAGE`, default 100). Exports read rows in chunks.
+- **Custom API logs and error responses** keep scheme, host and path only: query strings,
+  fragments and `user:pass@` are removed, since any of them may hold a credential.
 
 ## Permissions
 
@@ -242,6 +246,16 @@ Runtime routes need authentication only (plus each config's middlewares, where y
 `upload/{endpoint}`, `{endpoint}/import[/test|/stage|/template|/temporary/{uuid}]`.
 
 ## Upgrading
+
+### To 2.1
+
+1. **Duplicate picker / table builder codes block the new migration.** It adds unique indexes on
+   `data_pickers.code` and `data_table_builders.code` and stops with the duplicate codes listed
+   (nothing is deleted). Find them first:
+   `SELECT code, COUNT(*) FROM data_table_builders GROUP BY code HAVING COUNT(*) > 1;` (same for
+   `data_pickers`), rename or remove the extras, then `php artisan migrate`.
+2. `per_page` above 100 is now clamped (raise `LARAVEL_FORM_BUILDER_MAX_PER_PAGE` if needed). The
+   Table Builder custom API executor clamps instead of returning 422.
 
 ### To 2.0
 

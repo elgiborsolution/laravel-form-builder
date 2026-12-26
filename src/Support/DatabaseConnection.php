@@ -18,12 +18,6 @@ class DatabaseConnection
             $connection = config('tenancy.database.central_connection');
         }
         if (! is_string($connection) || trim($connection) === '') {
-            $connection = env('LARAVEL_FORM_BUILDER_DB_CONNECTION', '');
-        }
-        if (! is_string($connection) || trim($connection) === '') {
-            $connection = env('DB_CONNECTION', '');
-        }
-        if (! is_string($connection) || trim($connection) === '') {
             if (self::tenantContextIsInitialized()) {
                 throw new \LogicException(
                     'The central Data Source metadata connection is not configured.'

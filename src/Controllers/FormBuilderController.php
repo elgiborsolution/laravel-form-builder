@@ -2,6 +2,7 @@
 namespace ESolution\DataSources\Controllers;
 
 use ESolution\DataSources\Support\SafeError;
+use ESolution\DataSources\Support\PerPage;
 use App\Http\Controllers\Controller;
 use ESolution\DataSources\Http\Requests\FormBuilderStatusRequest;
 use ESolution\DataSources\Http\Requests\FormBuilderStoreRequest;
@@ -52,7 +53,7 @@ class FormBuilderController extends Controller
         $perPage = (int) $request->query('per_page', 0);
 
         if ($page > 0 || $perPage > 0) {
-            $paginator = $query->paginate($perPage > 0 ? $perPage : 10);
+            $paginator = $query->paginate(PerPage::resolve($perPage));
 
             return response()->json([
                 'status' => 200,
@@ -258,7 +259,7 @@ class FormBuilderController extends Controller
         });
 
         return $this->streamExportPayload(
-            $this->buildExportPayload($query->get()),
+            $this->buildExportPayload($query->lazy()),
             'form-builders-' . now()->format('Y-m-d_His') . '.json'
         );
     }
@@ -266,7 +267,7 @@ class FormBuilderController extends Controller
     public function exportAll(Request $request)
     {
         return $this->streamExportPayload(
-            $this->buildExportPayload(FormBuilder::query()->orderBy('id')->get()),
+            $this->buildExportPayload(FormBuilder::query()->orderBy('id')->lazy()),
             'form-builders-all-' . now()->format('Y-m-d_His') . '.json'
         );
     }

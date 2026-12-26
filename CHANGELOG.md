@@ -3,6 +3,20 @@
 All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.1.0] - 2026-12-26
+
+### Added
+- `datasources.pagination.max_per_page` (`LARAVEL_FORM_BUILDER_MAX_PER_PAGE`, default 100). Every client `per_page` (runtime data sources, form / upload / import builder lists, import staging records, Table Builder custom API) is clamped to it, so a client can no longer request an unbounded page.
+- Migration adding unique indexes on `data_pickers.code` and `data_table_builders.code`. It refuses to run, listing the codes, when duplicates exist; it never deletes data. Create/update already validate `unique`.
+
+### Fixed
+- Paginated custom SQL data sources without a count query counted rows by loading the whole result set into PHP; they now run `COUNT(*)` in the database.
+- Builder exports (form, table, data source, API, upload) read rows lazily in chunks instead of loading the full table at once.
+- XLSX imports stream worksheets and shared strings with `XMLReader` (one row at a time) instead of parsing each sheet into one in-memory XML document. A truncated or malformed sheet now fails instead of being partly imported.
+- Table Builder custom API logs and error responses no longer contain query strings, fragments or URL credentials (previously only a few parameter names were redacted).
+- `DatabaseConnection` no longer calls `env()` at runtime (returned null under `config:cache`); the `LARAVEL_FORM_BUILDER_DB_CONNECTION` / `DB_CONNECTION` fallback lives in `config/datasources.php`.
+- Data Picker and Table Builder controllers no longer call `tenancy()->initialize()` / `end()` from the raw `X-Tenant` header. The tenant is selected only by the route middleware, which checks the user belongs to the tenant; the Table Builder no longer ended the middleware's tenancy mid-request.
+
 ## [2.0.2] - 2026-12-26
 
 ### Fixed

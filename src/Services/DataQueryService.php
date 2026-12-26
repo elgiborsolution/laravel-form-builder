@@ -3,6 +3,7 @@
 namespace ESolution\DataSources\Services;
 
 use ESolution\DataSources\Contracts\AfterExecuteHookInterface;
+use ESolution\DataSources\Support\PerPage;
 use ESolution\DataSources\Contracts\DataSourceBeforeExecuteHookInterface;
 use ESolution\DataSources\Exceptions\ApiHookException;
 use ESolution\DataSources\Models\ApiConfig;
@@ -890,13 +891,17 @@ class DataQueryService
             }
             if (!empty($request->page)) {
                 if (empty($queryCount)) {
-                    $count = count($connection->select($query, $this->queryBindings));
+                    // Count in the database instead of loading every row into memory.
+                    $count = (int) ($connection->selectOne(
+                        'SELECT COUNT(*) AS aggregate FROM (' . rtrim($query, " \t\n\r;") . ') datasource_count',
+                        $this->queryBindings
+                    )->aggregate ?? 0);
                 } else {
                     $dataCount = $connection->select($queryCount, $this->queryBindings);
                     $count = $dataCount[0]->aggregate;
                 }
 
-                $perPage = $request->per_page ?? 10;
+                $perPage = PerPage::resolve($request->per_page);
                 $page = $request->page == "" ? "1" : $request->page;
                 $start = ($page - 1) * $perPage;
                 $query = $this->databaseDriverResolver
@@ -904,7 +909,7 @@ class DataQueryService
                     ->compilePaginatedQuery($query, (int) $start, (int) $perPage);
 
                 $data = $connection->select($query, $this->queryBindings);
-                $dataResult = $this->paginate($data, $count, $perPage, $request->page);
+                $dataResult = $this->paginate($data, $count, $perPage, (int) $page);
             } else {
                 $data = $connection->select($query, $this->queryBindings);
                 $dataResult = ['data' => $data];
