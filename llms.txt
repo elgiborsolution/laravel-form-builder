@@ -1,0 +1,29 @@
+# elgibor-solution/laravel-form-builder
+
+> Laravel 12/13 package (namespace ESolution\DataSources) that turns JSON configuration rows into data sources (table or custom SQL), generated CRUD APIs, and form, table, data picker, import and upload builders. Management routes require auth:api plus a FormBuilder.* permission; generated runtime APIs require auth by default; X-Tenant tenant switching is authorized per user.
+
+- Config file: config/datasources.php (publish tag datasources-config); migrations auto-loaded (tag datasources-migrations).
+- Permissions follow Module.Resource.Action and are renameable in the `permissions` config key.
+- Set LARAVEL_FORM_BUILDER_QUERY_CONNECTION to a SELECT-only DB user in production.
+
+## Docs
+
+- [README](https://github.com/elgiborsolution/laravel-form-builder/blob/main/README.md): install, security, permissions, upgrading
+- [AGENTS.md](https://github.com/elgiborsolution/laravel-form-builder/blob/main/AGENTS.md): concise reference for developers and AI agents
+- [CHANGELOG](https://github.com/elgiborsolution/laravel-form-builder/blob/main/CHANGELOG.md)
+- [Config](https://github.com/elgiborsolution/laravel-form-builder/blob/main/config/datasources.php)
+- [Installation](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/installation.md)
+- [Getting Started](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/getting-started.md)
+- [Authentication](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/authentication.md)
+- [Data Source](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/data-source.md)
+- [Data API Builder](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/data-api-builder.md)
+- [Form Builder](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/form-builder.md)
+- [Import / Export](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/import-export.md)
+- [Runtime Variables](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/runtime-variables.md)
+
+## Optional
+
+- [Examples](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/examples.md)
+- [FAQ](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/faq.md)
+- [Troubleshooting](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/troubleshooting.md)
+- [Postman collection: data picker + table builder](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/postman/data-sources-management.postman_collection.json)

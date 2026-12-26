@@ -176,7 +176,13 @@ The package also exposes:
 - `GET /api/form-builder/postman`
 
 `/docs` returns developer-friendly JSON documentation with request and response examples.
-`/postman` returns a Postman Collection v2.1 JSON that can be imported directly into Postman without edits.
+`/postman` returns a Postman Collection v2.1 JSON for the form-builder endpoints. It does not include
+`GET /api/form-builder/id/{id}` or `PATCH /api/form-builder/{id}/status`, hard-codes the `/api` prefix and
+sends no `Authorization` header: these routes require `auth:api` and `FormBuilder.Forms.*`, so add a bearer
+token (and adjust the prefix if you changed `DATASOURCES_ROUTE_PREFIX` / `DATASOURCES_ROUTE_VERSION`).
+
+`docs/postman/data-sources-management.postman_collection.json` is a static collection covering only the
+`data-picker` and `table-builder` resources, with the same `/api` prefix and no auth header.
 
 ## Example Flow
 

@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.1.1] - 2026-12-26
+
+### Added
+- `AGENTS.md`, `CLAUDE.md` and `llms.txt`: concise package reference for developers and AI agents (install, routes and abilities, config keys, events, invariants such as tenant selection only through `DataSourceConnectionScope`).
+
+### Changed
+- `docs/form-builder.md` now states what the Postman collections cover: the generated `GET form-builder/postman` collection omits `form-builder/id/{id}` and `form-builder/{id}/status`, both collections assume the `/api` prefix and need a bearer token added.
+
+No code or config changes; the `permissions` list was checked against every ability the routes and gates use and already matches.
+
 ## [2.1.0] - 2026-12-26
 
 ### Added
