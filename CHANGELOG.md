@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.0.2] - 2026-12-26
+
+### Fixed
+- Data source filters and custom SQL parameters of type `float` / `numeric` / `decimal` are no longer cast to float before binding (which bound e.g. `1.2345678901235E+14` and missed rows such as `123456789012345.67`). The value must be a plain decimal (optional leading `-`, digits, optional fraction; no exponent, NaN/INF or separators) and is bound as an exact string; other input returns 422. `integer` filters still cast to int.
+
+### Added
+- CI runs the decimal filter tests on PostgreSQL 16 and MySQL 8 (`DB_CONNECTION=pgsql|mysql` in the test suite).
+
 ## [2.0.1] - 2026-12-25
 
 ### Fixed

@@ -1180,7 +1180,8 @@ class DataQueryService
                 break;
             case 'float':
             case 'numeric':
-                $paramValue = (float) $paramValue;
+            case 'decimal':
+                $paramValue = $this->plainDecimal($paramValue);
                 break;
             case 'date':
                 if (!strtotime((string) $paramValue)) {
@@ -1198,6 +1199,27 @@ class DataQueryService
         }
 
         return $paramValue;
+    }
+
+    /**
+     * Plain decimal string (no exponent, separators, NaN/INF), bound as-is: a float cast
+     * would bind e.g. "1.2345678901235E+14" and miss rows in decimal/numeric columns.
+     */
+    protected function plainDecimal(mixed $value): string
+    {
+        $string = match (true) {
+            is_int($value) => (string) $value,
+            // JSON numbers arrive as float: fixed notation, never "1.0E+14"
+            is_float($value) && is_finite($value) => rtrim(rtrim(sprintf('%.10F', $value), '0'), '.'),
+            is_string($value) => trim($value),
+            default => '',
+        };
+
+        if (! preg_match('/^-?\d+(\.\d+)?$/', $string)) {
+            throw new \InvalidArgumentException('Numeric parameters must be a plain decimal number (e.g. 1234.50).');
+        }
+
+        return $string;
     }
 
     protected function normalizeColumns(array|string|null $columns): array
