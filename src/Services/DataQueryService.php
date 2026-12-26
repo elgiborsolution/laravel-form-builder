@@ -15,6 +15,7 @@ use ESolution\DataSources\Exceptions\InvalidRuntimeVariableException;
 use ESolution\DataSources\Support\DatabaseConnection;
 use ESolution\DataSources\Support\ExecutionConnectionResolver;
 use ESolution\DataSources\Services\Runtime\DynamicVariableParser;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -891,11 +892,7 @@ class DataQueryService
             }
             if (!empty($request->page)) {
                 if (empty($queryCount)) {
-                    // Count in the database instead of loading every row into memory.
-                    $count = (int) ($connection->selectOne(
-                        'SELECT COUNT(*) AS aggregate FROM (' . rtrim($query, " \t\n\r;") . ') datasource_count',
-                        $this->queryBindings
-                    )->aggregate ?? 0);
+                    $count = $this->countRows($connection, $query);
                 } else {
                     $dataCount = $connection->select($queryCount, $this->queryBindings);
                     $count = $dataCount[0]->aggregate;
@@ -941,6 +938,25 @@ class DataQueryService
             Log::error('Data source query failed.', ['exception' => $e]);
 
             return ['error' => config('app.debug') ? $e->getMessage() : 'The data source query could not be executed.'];
+        }
+    }
+
+    /** Count in the database instead of loading every row into memory. */
+    protected function countRows(\Illuminate\Database\ConnectionInterface $connection, string $query): int
+    {
+        try {
+            return (int) ($connection->selectOne(
+                'SELECT COUNT(*) AS aggregate FROM (' . rtrim($query, " \t\n\r;") . ') datasource_count',
+                $this->queryBindings
+            )->aggregate ?? 0);
+        } catch (QueryException $e) {
+            // MySQL/MariaDB reject derived tables with duplicate column names (1060, e.g. SELECT * over a JOIN).
+            if ((int) ($e->errorInfo[1] ?? 0) !== 1060) {
+                throw $e;
+            }
+            Log::debug('Data source count fell back to a full read (duplicate column names).');
+
+            return count($connection->select($query, $this->queryBindings));
         }
     }
 

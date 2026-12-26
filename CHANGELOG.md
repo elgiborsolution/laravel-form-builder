@@ -10,7 +10,7 @@ All notable changes to this project are documented here. Format follows
 - Migration adding unique indexes on `data_pickers.code` and `data_table_builders.code`. It refuses to run, listing the codes, when duplicates exist; it never deletes data. Create/update already validate `unique`.
 
 ### Fixed
-- Paginated custom SQL data sources without a count query counted rows by loading the whole result set into PHP; they now run `COUNT(*)` in the database.
+- Paginated custom SQL data sources without a count query counted rows by loading the whole result set into PHP; they now run `COUNT(*)` in the database (on MySQL/MariaDB, queries whose columns share a name, e.g. `SELECT *` over a join, fall back to the previous full-read count).
 - Builder exports (form, table, data source, API, upload) read rows lazily in chunks instead of loading the full table at once.
 - XLSX imports stream worksheets and shared strings with `XMLReader` (one row at a time) instead of parsing each sheet into one in-memory XML document. A truncated or malformed sheet now fails instead of being partly imported.
 - Table Builder custom API logs and error responses no longer contain query strings, fragments or URL credentials (previously only a few parameter names were redacted).

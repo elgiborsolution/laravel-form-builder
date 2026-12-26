@@ -113,6 +113,27 @@ class HardeningTest extends TestCase
             ->assertJsonCount(2, 'data');
     }
 
+    public function test_count_falls_back_to_a_full_read_on_mysql_duplicate_column_error(): void
+    {
+        $pdoError = new \PDOException("SQLSTATE[42S21]: Column already exists: 1060 Duplicate column name 'id'");
+        $pdoError->errorInfo = ['42S21', 1060, "Duplicate column name 'id'"];
+        $connection = \Mockery::mock(\Illuminate\Database\ConnectionInterface::class);
+        $connection->shouldReceive('selectOne')->once()->andThrow(new QueryException('mysql', 'select count(*)', [], $pdoError));
+        $connection->shouldReceive('select')->once()->with('select * from a join b', [])->andReturn([(object) [], (object) [], (object) []]);
+
+        $count = \Closure::bind(fn ($c, $q) => $this->countRows($c, $q), app(\ESolution\DataSources\Services\DataQueryService::class), \ESolution\DataSources\Services\DataQueryService::class);
+        $this->assertSame(3, $count($connection, 'select * from a join b'));
+
+        // Any other database error is not swallowed.
+        $other = new \PDOException('syntax error');
+        $other->errorInfo = ['42000', 1064, 'syntax error'];
+        $connection = \Mockery::mock(\Illuminate\Database\ConnectionInterface::class);
+        $connection->shouldReceive('selectOne')->once()->andThrow(new QueryException('mysql', 'select count(*)', [], $other));
+        $connection->shouldNotReceive('select');
+        $this->expectException(QueryException::class);
+        $count($connection, 'select bad');
+    }
+
     public function test_exports_read_rows_lazily_and_still_return_every_record(): void
     {
         FormBuilder::query()->create(['code' => 'F1', 'name' => 'Form', 'schema' => []]);
