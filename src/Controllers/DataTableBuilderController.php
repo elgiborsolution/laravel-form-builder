@@ -550,6 +550,9 @@ class DataTableBuilderController extends Controller
     return $record;
   }
 
+  /**
+   * Test a table's outbound custom API configuration.
+   */
   public function testCustomApi(Request $request)
   {
     $config = $request->validate(['api_config' => 'required|array'])['api_config'];
@@ -575,6 +578,9 @@ class DataTableBuilderController extends Controller
     }
   }
 
+  /**
+   * Call a table's outbound custom API and return the rows.
+   */
   public function executeCustomApi(Request $request)
   {
     $validated = $request->validate([

@@ -43,7 +43,7 @@ Routes (prefix `{prefix}/{version}`, default `api/`). Management middleware `['a
 | * | `data-source-tenant/*` | same as `data-source/*` (incl. numeric `{id}` → `show`) | Only when `routes.tenant.enabled` and stancl/tenancy is installed |
 | * | `{endpoint}/import[/test\|/stage\|/template\|/temporary/{uuid}]`, `upload/{endpoint}`, catch-all `{dynamicPath}` | auth only (`routes.dynamic.middleware`) + each config's middlewares | Generated runtime APIs |
 
-Postman: `GET form-builder/postman` streams a collection generated in `FormBuilderController::buildPostmanCollection()` (form-builder endpoints only; omits `GET form-builder/id/{id}` and `PATCH form-builder/{id}/status`). `docs/postman/data-sources-management.postman_collection.json` is a static collection for `data-picker` and `table-builder` only. Both hard-code the `/api` prefix and send no `Authorization` header: add a bearer token before use.
+Full spec of every route (request/response schemas, `x-permission`): `docs/openapi.json` (default `api` prefix; generated runtime endpoints appear only as the catch-all `{dynamicPath}` / `{endpoint}/import*` routes). `GET form-builder/postman` still streams a Postman collection generated in `FormBuilderController::buildPostmanCollection()` (form-builder endpoints only; omits `GET form-builder/id/{id}` and `PATCH form-builder/{id}/status`; hard-codes `/api`, no `Authorization` header).
 
 ## Config (`config/datasources.php`, also merged as `laravel-form-builder` and `data-sources`)
 
@@ -88,6 +88,7 @@ No fake yet. Use Orchestra Testbench / feature tests against the real routes: `a
 ## Working on this repo
 
 - `composer install`, then `composer test` (PHPUnit; `tests/Unit`, `tests/Feature`, helpers in `tests/Support`).
+- `composer openapi` regenerates `docs/openapi.json` (dedoc/scramble via Testbench, `tools/openapi.php`); `composer openapi:check` fails if it is stale (CI, PHP 8.4/Laravel 13 cell). Rerun after changing routes, controllers, validation rules or models, and regenerate on Laravel 13: Laravel 12 types some untyped JSON responses differently.
 - `composer validate --strict`, `composer audit`.
 - CI (`.github/workflows/ci.yml`): PHP 8.3/Laravel 12 and PHP 8.4/Laravel 13 on SQLite, plus `tests/Feature/DecimalFilterTest.php` on PostgreSQL 16 and MySQL 8.
 - CHANGELOG.md (Keep a Changelog) entry for every change; SemVer, tags without prefix (`2.1.0`). Breaking change → major.

@@ -26,6 +26,7 @@
     "illuminate/validation": "^12.0|^13.0"
   },
   "require-dev": {
+    "dedoc/scramble": "0.13.55",
     "orchestra/testbench": "^10.0|^11.0",
     "phpunit/phpunit": "^11.5|^12.0"
   },
@@ -33,7 +34,13 @@
     "stancl/tenancy": "Required for X-Tenant / tenant database scope support (^3.8)."
   },
   "scripts": {
-    "test": "phpunit"
+    "test": "phpunit",
+    "openapi": "php tools/openapi.php",
+    "openapi:check": "php tools/openapi.php --check"
+  },
+  "scripts-descriptions": {
+    "openapi": "Regenerate docs/openapi.json",
+    "openapi:check": "Fail if docs/openapi.json is out of date"
   },
   "config": {
     "sort-packages": true

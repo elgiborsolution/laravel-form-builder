@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [2.2.0] - 2026-12-26
+
+### Added
+- `docs/openapi.json`: OpenAPI 3.1 spec of every package route (request/response schemas, bearer auth, required permission per operation in `x-permission`), generated with dedoc/scramble (dev-only, pinned `0.13.55`) by `tools/openapi.php`.
+- `composer openapi` (regenerate) and `composer openapi:check` (fails on drift; runs in CI on PHP 8.4 / Laravel 13).
+- One-line PHPDoc summaries on form, import, upload builder, runtime-variable and table-builder custom-API controller methods, and `#[BodyParameter]` attributes on form/upload builder store, update and status actions (their validation runs through manually built rule sets Scramble cannot see). Attributes are inert at runtime.
+
+### Removed
+- `docs/postman/data-sources-management.postman_collection.json` (static, covered only data picker and table builder); use `docs/openapi.json`. The `GET form-builder/postman` endpoint is unchanged.
+
 ## [2.1.1] - 2026-12-26
 
 ### Added

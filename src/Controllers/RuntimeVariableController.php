@@ -13,6 +13,9 @@ class RuntimeVariableController extends Controller
     ) {
     }
 
+    /**
+     * List the exposed runtime variables (key, type, description).
+     */
     public function index(): JsonResponse
     {
         $variables = array_values(array_filter(
