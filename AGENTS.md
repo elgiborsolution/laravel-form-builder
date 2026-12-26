@@ -33,14 +33,14 @@ Routes (prefix `{prefix}/{version}`, default `api/`). Management middleware `['a
 | GET | `data-source/tables`, `data-source/tables/{table}/columns`, `runtime-variables` | `FormBuilder.DataSources.View` | Schema + runtime variable list |
 | POST | `data-source/query/validate`, `data-source/query/columns` | `FormBuilder.DataSources.Run` | Preview ad-hoc SQL |
 | POST | `data-source/export` / `data-source/import` | `DataSources.View` / `DataSources.Create` | Export / import |
-| GET | `data-source/{id}[/query\|/{path}]` | auth only (+ the data source's own middlewares) | Run a saved data source |
+| GET | `data-source/{id}/query`, `data-source/{id}/{path}`, and `data-source/{id}` for **non-numeric** `{id}` only | auth only (+ the data source's own middlewares) | Run a saved data source. A numeric `data-source/{id}` hits the resource `show` route instead (`FormBuilder.DataSources.View`, returns the config, not results) |
 | GET/POST | `data-api-builder/defaults`, `.../export` / `.../import`, `.../bundle-crud` | `Apis.View` / `Apis.Create` | API builder helpers |
 | GET/POST | `import-builder/defaults` / `import-builder/preview` | `Imports.View` / `Imports.Create` | Import builder helpers |
 | GET/POST/PATCH | `upload-builder/defaults`, `.../export` / `.../import` / `upload-builder/{id}/status` | `Uploads.View` / `Uploads.Create` / `Uploads.Edit` | Upload builder helpers |
 | GET/POST/PUT/PATCH/DELETE | `form-builder`, `form-builder/{code}`, `form-builder/id/{id}`, `{id}`, `{id}/status`, `export`, `export-all`, `import`, `docs`, `postman` | `Forms.View/Create/Edit/Delete` | Form builder (see README Permissions table) |
 | POST | `table-builder/custom-api/test`, `.../execute` | `FormBuilder.Tables.Run` | Call a table's outbound custom API |
 | POST | `table-builder/export` / `table-builder/import` | `Tables.View` / `Tables.Create` | Export / import |
-| * | `data-source-tenant/*` | same as `data-source/*` | Only when `routes.tenant.enabled` and stancl/tenancy is installed |
+| * | `data-source-tenant/*` | same as `data-source/*` (incl. numeric `{id}` → `show`) | Only when `routes.tenant.enabled` and stancl/tenancy is installed |
 | * | `{endpoint}/import[/test\|/stage\|/template\|/temporary/{uuid}]`, `upload/{endpoint}`, catch-all `{dynamicPath}` | auth only (`routes.dynamic.middleware`) + each config's middlewares | Generated runtime APIs |
 
 Postman: `GET form-builder/postman` streams a collection generated in `FormBuilderController::buildPostmanCollection()` (form-builder endpoints only; omits `GET form-builder/id/{id}` and `PATCH form-builder/{id}/status`). `docs/postman/data-sources-management.postman_collection.json` is a static collection for `data-picker` and `table-builder` only. Both hard-code the `/api` prefix and send no `Authorization` header: add a bearer token before use.
@@ -87,7 +87,7 @@ No fake yet. Use Orchestra Testbench / feature tests against the real routes: `a
 
 ## Working on this repo
 
-- `~/work/tools/xphp /work/tools/composer.phar install`, then `composer test` (PHPUnit; `tests/Unit`, `tests/Feature`, helpers in `tests/Support`).
+- `composer install`, then `composer test` (PHPUnit; `tests/Unit`, `tests/Feature`, helpers in `tests/Support`).
 - `composer validate --strict`, `composer audit`.
 - CI (`.github/workflows/ci.yml`): PHP 8.3/Laravel 12 and PHP 8.4/Laravel 13 on SQLite, plus `tests/Feature/DecimalFilterTest.php` on PostgreSQL 16 and MySQL 8.
 - CHANGELOG.md (Keep a Changelog) entry for every change; SemVer, tags without prefix (`2.1.0`). Breaking change → major.
