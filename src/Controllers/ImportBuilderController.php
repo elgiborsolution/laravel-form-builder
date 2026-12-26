@@ -79,6 +79,9 @@ class ImportBuilderController extends Controller
         return $this->importResponse(false, $exception->getMessage(), $data === [] ? null : $data, $exception->getStatusCode());
     }
 
+    /**
+     * List import builder configurations (paginated).
+     */
     public function index(Request $request): JsonResponse
     {
         $query = ImportConfig::query()->with(['parentTable', 'childTables', 'masterParents.children'])->orderBy('id');
@@ -101,6 +104,9 @@ class ImportBuilderController extends Controller
         return $this->importResponse(true, 'Import builders retrieved successfully.', $query->paginate(PerPage::resolve($request->query('per_page'))));
     }
 
+    /**
+     * Option lists used by the import builder UI.
+     */
     public function defaults(): JsonResponse
     {
         return $this->importResponse(true, 'Import builder defaults retrieved successfully.', [
@@ -109,6 +115,9 @@ class ImportBuilderController extends Controller
         ]);
     }
 
+    /**
+     * Preview an uploaded worksheet before saving an import configuration.
+     */
     public function preview(Request $request): JsonResponse
     {
         $uploadedFile = $request->file('template_file');
@@ -164,6 +173,9 @@ class ImportBuilderController extends Controller
         ]);
     }
 
+    /**
+     * Create an import builder configuration.
+     */
     public function store(Request $request): JsonResponse
     {
         $validated = $this->validatePayload($request, true);
@@ -185,6 +197,9 @@ class ImportBuilderController extends Controller
         return $this->importResponse(true, 'Import builder created successfully.', $config->fresh(['parentTable', 'childTables', 'masterParents.children']), 201);
     }
 
+    /**
+     * Show an import builder configuration.
+     */
     public function show(Request $request, int|string $id): JsonResponse
     {
         $config = ImportConfig::query()->with(['parentTable', 'childTables', 'masterParents.children'])->find($id)
@@ -197,6 +212,9 @@ class ImportBuilderController extends Controller
         return $this->importResponse(true, 'Import builder retrieved successfully.', $config);
     }
 
+    /**
+     * Update an import builder configuration.
+     */
     public function update(Request $request, int|string $id): JsonResponse
     {
         $config = ImportConfig::query()->find($id);
@@ -232,6 +250,9 @@ class ImportBuilderController extends Controller
         return $this->importResponse(true, 'Import builder updated successfully.', $config);
     }
 
+    /**
+     * Delete an import builder configuration.
+     */
     public function destroy(Request $request, int|string $id): JsonResponse
     {
         $config = ImportConfig::query()->find($id);
@@ -265,6 +286,9 @@ class ImportBuilderController extends Controller
         return $this->importResponse(true, 'Status updated successfully.', $config->fresh());
     }
 
+    /**
+     * Download the import configuration's worksheet template.
+     */
     public function downloadTemplate(Request $request, string $endpoint)
     {
         $config = $this->resolver->findByEndpoint($endpoint);
@@ -282,6 +306,9 @@ class ImportBuilderController extends Controller
         return $disk->download($config->template_path, $filename);
     }
 
+    /**
+     * Run the import configured for this endpoint.
+     */
     public function import(Request $request, string $endpoint): JsonResponse
     {
         $config = $this->resolver->findByEndpoint($endpoint);
@@ -324,6 +351,9 @@ class ImportBuilderController extends Controller
         return $this->importResponse(true, 'Import completed successfully.', $summary);
     }
 
+    /**
+     * Stage worksheet rows into temporary tables for review before import.
+     */
     public function stage(Request $request, string $endpoint): JsonResponse
     {
         $config = $this->resolver->findByEndpoint($endpoint);
@@ -440,6 +470,9 @@ class ImportBuilderController extends Controller
         catch (Throwable $exception) { report($exception); return $this->importResponse(false, 'Import staging failed.', ['errors' => [['message' => SafeError::message($exception)]]], 500); }
     }
 
+    /**
+     * List staged rows of an import batch.
+     */
     public function temporary(Request $request, string $endpoint, string $importUuid): JsonResponse
     {
         $config = $this->resolver->findByEndpoint($endpoint);

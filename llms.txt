@@ -11,6 +11,7 @@
 - [README](https://github.com/elgiborsolution/laravel-form-builder/blob/main/README.md): install, security, permissions, upgrading
 - [AGENTS.md](https://github.com/elgiborsolution/laravel-form-builder/blob/main/AGENTS.md): concise reference for developers and AI agents
 - [CHANGELOG](https://github.com/elgiborsolution/laravel-form-builder/blob/main/CHANGELOG.md)
+- [OpenAPI](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/openapi.json): OpenAPI 3.1 spec of every route with request/response schemas and required permission (`x-permission`)
 - [Config](https://github.com/elgiborsolution/laravel-form-builder/blob/main/config/datasources.php)
 - [Installation](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/installation.md)
 - [Getting Started](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/getting-started.md)
@@ -26,4 +27,3 @@
 - [Examples](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/examples.md)
 - [FAQ](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/faq.md)
 - [Troubleshooting](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/troubleshooting.md)
-- [Postman collection: data picker + table builder](https://github.com/elgiborsolution/laravel-form-builder/blob/main/docs/postman/data-sources-management.postman_collection.json)

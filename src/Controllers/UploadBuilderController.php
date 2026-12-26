@@ -2,6 +2,7 @@
 
 namespace ESolution\DataSources\Controllers;
 
+use Dedoc\Scramble\Attributes\BodyParameter;
 use ESolution\DataSources\Support\SafeError;
 use ESolution\DataSources\Support\PerPage;
 use App\Http\Controllers\Controller;
@@ -25,6 +26,9 @@ class UploadBuilderController extends Controller
     ) {
     }
 
+    /**
+     * List upload builder configurations (paginated).
+     */
     public function index(Request $request): JsonResponse
     {
         $query = UploadConfig::query()->orderBy('id');
@@ -43,6 +47,9 @@ class UploadBuilderController extends Controller
         return response()->json($paginator);
     }
 
+    /**
+     * Download selected upload builder configurations as a JSON file.
+     */
     public function export(Request $request)
     {
         $query = UploadConfig::query()->orderBy('id');
@@ -97,6 +104,9 @@ class UploadBuilderController extends Controller
         );
     }
 
+    /**
+     * Import upload builder configurations from exported JSON (`rows`, `data` or `payload` field, or a `file` upload).
+     */
     public function import(Request $request): JsonResponse
     {
         $rows = $this->resolveImportRowsFromRequest($request);
@@ -189,6 +199,9 @@ class UploadBuilderController extends Controller
         }, $value), static fn (mixed $item): bool => $item !== null));
     }
 
+    /**
+     * Default values used by the upload builder UI.
+     */
     public function defaults(): JsonResponse
     {
         $uploadStorage = $this->uploadStorageConfig();
@@ -209,6 +222,19 @@ class UploadBuilderController extends Controller
         ]);
     }
 
+    /**
+     * Create an upload builder configuration.
+     */
+    #[BodyParameter('code', 'Unique upload code.', required: true, type: 'string')]
+    #[BodyParameter('name', 'Upload name.', required: true, type: 'string')]
+    #[BodyParameter('description', 'Description.', type: 'string')]
+    #[BodyParameter('endpoint', 'Unique runtime endpoint.', required: true, type: 'string')]
+    #[BodyParameter('upload_path', 'Storage path.', type: 'string')]
+    #[BodyParameter('max_file_size', 'Max file size in KB (1-102400).', type: 'int')]
+    #[BodyParameter('allowed_extensions', 'Allowed file extensions.', type: 'array<string>')]
+    #[BodyParameter('multiple', 'Allow multiple files.', type: 'bool')]
+    #[BodyParameter('middlewares', 'Extra middlewares for the runtime endpoint.', type: 'array<string>')]
+    #[BodyParameter('enabled', 'Whether the upload is enabled.', type: 'bool')]
     public function store(Request $request): JsonResponse
     {
         $validated = $this->validatePayload($request, (new UploadBuilderStoreRequest())->rules());
@@ -231,6 +257,9 @@ class UploadBuilderController extends Controller
         ], 201);
     }
 
+    /**
+     * Show an upload builder configuration.
+     */
     public function show(Request $request, int|string $id): JsonResponse
     {
         $uploadConfig = UploadConfig::query()->find($id) ?? UploadConfig::query()->where('code', $id)->first();
@@ -248,6 +277,19 @@ class UploadBuilderController extends Controller
         ]);
     }
 
+    /**
+     * Update an upload builder configuration.
+     */
+    #[BodyParameter('code', 'Unique upload code.', type: 'string')]
+    #[BodyParameter('name', 'Upload name.', type: 'string')]
+    #[BodyParameter('description', 'Description.', type: 'string')]
+    #[BodyParameter('endpoint', 'Unique runtime endpoint.', type: 'string')]
+    #[BodyParameter('upload_path', 'Storage path.', type: 'string')]
+    #[BodyParameter('max_file_size', 'Max file size in KB (1-102400).', type: 'int')]
+    #[BodyParameter('allowed_extensions', 'Allowed file extensions.', type: 'array<string>')]
+    #[BodyParameter('multiple', 'Allow multiple files.', type: 'bool')]
+    #[BodyParameter('middlewares', 'Extra middlewares for the runtime endpoint.', type: 'array<string>')]
+    #[BodyParameter('enabled', 'Whether the upload is enabled.', type: 'bool')]
     public function update(Request $request, int|string $id): JsonResponse
     {
         $uploadConfig = UploadConfig::query()->find($id);
@@ -282,6 +324,9 @@ class UploadBuilderController extends Controller
         ]);
     }
 
+    /**
+     * Delete an upload builder configuration.
+     */
     public function destroy(Request $request, int|string $id): JsonResponse
     {
         $uploadConfig = UploadConfig::query()->find($id);
@@ -303,6 +348,10 @@ class UploadBuilderController extends Controller
         ]);
     }
 
+    /**
+     * Enable or disable an upload builder configuration.
+     */
+    #[BodyParameter('enabled', 'New status.', required: true, type: 'bool')]
     public function updateStatus(Request $request, int|string $id): JsonResponse
     {
         $uploadConfig = UploadConfig::query()->find($id);

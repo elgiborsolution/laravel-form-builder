@@ -1,6 +1,7 @@
 <?php
 namespace ESolution\DataSources\Controllers;
 
+use Dedoc\Scramble\Attributes\BodyParameter;
 use ESolution\DataSources\Support\SafeError;
 use ESolution\DataSources\Support\PerPage;
 use App\Http\Controllers\Controller;
@@ -23,6 +24,9 @@ class FormBuilderController extends Controller
 
     private const EXPORT_VERSION = 1;
 
+    /**
+     * List form builder configurations (summaries).
+     */
     public function index(Request $request): JsonResponse
     {
         $query = FormBuilder::query()->select([
@@ -75,6 +79,14 @@ class FormBuilderController extends Controller
         ]);
     }
 
+    /**
+     * Create a form builder configuration.
+     */
+    #[BodyParameter('code', 'Unique form code.', required: true, type: 'string')]
+    #[BodyParameter('name', 'Form name.', required: true, type: 'string')]
+    #[BodyParameter('description', 'Description.', type: 'string')]
+    #[BodyParameter('enabled', 'Whether the form is enabled.', type: 'bool')]
+    #[BodyParameter('schema', 'Form schema (title, layout, fields).', required: true, type: 'array<string, mixed>')]
     public function store(Request $request): JsonResponse
     {
         $requestRules = new FormBuilderStoreRequest();
@@ -96,6 +108,9 @@ class FormBuilderController extends Controller
         ], 201);
     }
 
+    /**
+     * Show a form builder configuration by numeric id.
+     */
     public function showById(Request $request, int|string $id): JsonResponse
     {
         $formBuilder = FormBuilder::query()->find($id);
@@ -113,6 +128,9 @@ class FormBuilderController extends Controller
         ]);
     }
 
+    /**
+     * Show a form builder configuration by code.
+     */
     public function showByCode(Request $request, string $code): JsonResponse
     {
         $cacheKey = $this->formBuilderCacheKey($code);
@@ -138,6 +156,14 @@ class FormBuilderController extends Controller
         ]);
     }
 
+    /**
+     * Update a form builder configuration.
+     */
+    #[BodyParameter('code', 'Unique form code.', type: 'string')]
+    #[BodyParameter('name', 'Form name.', type: 'string')]
+    #[BodyParameter('description', 'Description.', type: 'string')]
+    #[BodyParameter('enabled', 'Whether the form is enabled.', type: 'bool')]
+    #[BodyParameter('schema', 'Form schema (title, layout, fields).', type: 'array<string, mixed>')]
     public function update(Request $request, int|string $id): JsonResponse
     {
         $formBuilder = FormBuilder::query()->find($id);
@@ -175,6 +201,9 @@ class FormBuilderController extends Controller
         ]);
     }
 
+    /**
+     * Delete a form builder configuration.
+     */
     public function destroy(Request $request, int|string $id): JsonResponse
     {
         $formBuilder = FormBuilder::query()->find($id);
@@ -196,6 +225,10 @@ class FormBuilderController extends Controller
         ]);
     }
 
+    /**
+     * Enable or disable a form builder configuration.
+     */
+    #[BodyParameter('enabled', 'New status.', required: true, type: 'bool')]
     public function updateStatus(Request $request, int|string $id): JsonResponse
     {
         $formBuilder = FormBuilder::query()->find($id);
@@ -232,6 +265,9 @@ class FormBuilderController extends Controller
         ]);
     }
 
+    /**
+     * Download selected form builder configurations as a JSON file.
+     */
     public function export(Request $request)
     {
         $selectedIds = $this->normalizeSelectedIds($request->input('ids', []));
@@ -264,6 +300,9 @@ class FormBuilderController extends Controller
         );
     }
 
+    /**
+     * Download every form builder configuration as a JSON file.
+     */
     public function exportAll(Request $request)
     {
         return $this->streamExportPayload(
@@ -272,6 +311,9 @@ class FormBuilderController extends Controller
         );
     }
 
+    /**
+     * Import form builder configurations from an exported JSON file (`file`, `mode` skip|update).
+     */
     public function import(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
@@ -434,6 +476,9 @@ class FormBuilderController extends Controller
         ]);
     }
 
+    /**
+     * JSON documentation of the form builder endpoints with request and response examples.
+     */
     public function docs(): JsonResponse
     {
         return response()->json([
@@ -442,6 +487,9 @@ class FormBuilderController extends Controller
         ]);
     }
 
+    /**
+     * Download a Postman v2.1 collection for the form builder endpoints.
+     */
     public function postman()
     {
         return $this->streamExportPayload(

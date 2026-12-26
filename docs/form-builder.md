@@ -181,8 +181,7 @@ The package also exposes:
 sends no `Authorization` header: these routes require `auth:api` and `FormBuilder.Forms.*`, so add a bearer
 token (and adjust the prefix if you changed `DATASOURCES_ROUTE_PREFIX` / `DATASOURCES_ROUTE_VERSION`).
 
-`docs/postman/data-sources-management.postman_collection.json` is a static collection covering only the
-`data-picker` and `table-builder` resources, with the same `/api` prefix and no auth header.
+For every package route (not only form-builder), use the OpenAPI 3.1 spec in [`openapi.json`](openapi.json).
 
 ## Example Flow
 
