@@ -7,7 +7,7 @@ All notable changes to this project are documented here. Format follows
 
 ### Breaking
 See [UPGRADE.md](UPGRADE.md#from-2x-to-30).
-- Requires `elgibor-solution/laravel-support` ^1.0 and PHP ^8.3 (Laravel 12/13 unchanged).
+- Requires `elgibor-solution/laravel-support` ^1.1 and PHP ^8.3 (Laravel 12/13 unchanged).
 - Routes config: `routes.management.middleware` → `routes.middleware`; new `routes.enabled`. Every group
   (management, tenant, dynamic) is a sibling laravel-support `PackageRoutes::api()` group. Default URLs,
   route names and middleware are unchanged.

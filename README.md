@@ -50,7 +50,7 @@ https://github.com/elgiborsolution/laravel-form-builder.git
 
 ## Installation
 
-Requires PHP 8.3+, Laravel 12 or 13 and `elgibor-solution/laravel-support` ^1.0 (installed with the
+Requires PHP 8.3+, Laravel 12 or 13 and `elgibor-solution/laravel-support` ^1.1 (installed with the
 package). Read [Security](#security) and grant the [permissions](#permissions) before exposing the builder.
 
 ### 1. Require the package

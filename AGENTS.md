@@ -4,7 +4,7 @@ Backend builder layer for Laravel: stored data sources (table or custom SQL), ge
 
 ## Install
 
-- `composer require elgibor-solution/laravel-form-builder` (PHP ^8.3, Laravel 12/13; pulls in `elgibor-solution/laravel-support` ^1.0). Provider `ESolution\DataSources\Providers\DataSourcesServiceProvider` is auto-discovered.
+- `composer require elgibor-solution/laravel-form-builder` (PHP ^8.3, Laravel 12/13; pulls in `elgibor-solution/laravel-support` ^1.1). Provider `ESolution\DataSources\Providers\DataSourcesServiceProvider` is auto-discovered.
 - `php artisan datasources:install [--force]` publishes `datasources-config` (kept unless `--force`), writes `app/Runtime/AppRuntimeVariableRegistry.php` if missing (never overwritten) and prints permissions + next steps.
 - Publish tags: `datasources-config` (`config/datasources.php`), `datasources-migrations`.
 - Migrations are **auto-loaded** (`loadMigrationsFrom`); publishing them is optional. Run `php artisan migrate`.

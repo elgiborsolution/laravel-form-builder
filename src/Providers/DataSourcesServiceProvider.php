@@ -29,6 +29,8 @@ class DataSourcesServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__ . '/../../config/datasources.php', 'datasources');
+        // Stale config only warns while our own install command runs (any other command throws).
+        LegacyConfig::installCommand('datasources', 'datasources:install');
 
         $this->app->singleton(RuntimeVariableRegistryResolver::class, RuntimeVariableRegistryResolver::class);
         $this->app->singleton(DatabaseDriverResolver::class, DatabaseDriverResolver::class);

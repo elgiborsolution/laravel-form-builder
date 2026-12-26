@@ -53,7 +53,8 @@ class UpgradeTest extends TestCase
             $this->assertStringContainsString('datasources.tenancy.user_tenant_attribute', $e->getMessage());
         }
 
-        foreach (['queue:work', 'route:cache', 'config:cache'] as $command) {
+        // Only our own install command warns: another package's *:install throws like any other command.
+        foreach (['passport:install', 'approval:install', 'queue:work', 'route:cache', 'config:cache'] as $command) {
             try {
                 $this->bootProviderAgain(console: true, command: $command);
                 $this->fail("expected LegacyConfigException in {$command}");
