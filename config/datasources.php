@@ -43,6 +43,11 @@ return [
 
     'default_api_middlewares' => ['auth:api'],
 
+    // Upper bound for a client-supplied `per_page` on every paginated endpoint.
+    'pagination' => [
+        'max_per_page' => (int) env('LARAVEL_FORM_BUILDER_MAX_PER_PAGE', 100),
+    ],
+
     'upload_storage' => [
         'disk' => env('LARAVEL_FORM_BUILDER_UPLOAD_DISK', env('FILESYSTEM_DISK', 'local')),
         'base_path' => env('LARAVEL_FORM_BUILDER_UPLOAD_BASE_PATH', 'uploads/general'),

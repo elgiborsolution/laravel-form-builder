@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use SimpleXMLElement;
+use Throwable;
+use XMLReader;
 use ZipArchive;
 
 class ImportTemplateReader
@@ -208,10 +210,8 @@ class ImportTemplateReader
         }
 
         $sharedStrings = [];
-        $sharedXml = $zip->getFromName('xl/sharedStrings.xml');
-        if ($sharedXml !== false) {
-            $shared = new SimpleXMLElement($sharedXml);
-            foreach ($shared->si as $item) {
+        if ($zip->locateName('xl/sharedStrings.xml') !== false) {
+            foreach ($this->streamElements((string) $zip->filename, 'xl/sharedStrings.xml', 'si') as $item) {
                 $sharedStrings[] = trim((string) $item->t);
             }
         }
@@ -250,13 +250,13 @@ class ImportTemplateReader
         }
 
         try {
-            $sheetXml = $zip->getFromName($sheetPath);
-            if ($sheetXml === false) {
-                $zipStatus = method_exists($zip, 'getStatusString') ? $zip->getStatusString() : 'unknown ZIP error';
-                throw new RuntimeException('ZIP entry "' . $sheetPath . '" was not found (' . $zipStatus . ').');
+            if ($zip->locateName($sheetPath) === false) {
+                throw new RuntimeException('ZIP entry "' . $sheetPath . '" was not found.');
             }
 
-            $worksheet = new SimpleXMLElement($sheetXml);
+            // Rows are streamed one <row> at a time; the worksheet XML is never held as one document.
+            $worksheetRows = $this->streamElements((string) $zip->filename, $sheetPath, 'row');
+            $worksheetRows->current();
         } catch (Throwable $exception) {
             throw new RuntimeException(
                 'Failed to load worksheet ' . $this->formatWorksheetRequest($sheetName, $sheetIndex)
@@ -268,7 +268,7 @@ class ImportTemplateReader
         }
         $rows = [];
 
-        foreach ($worksheet->sheetData->row as $row) {
+        foreach ($worksheetRows as $row) {
             $rowNumber = (int) ($row['r'] ?? (count($rows) + 1));
             $current = [];
             $maxIndex = -1;
@@ -298,6 +298,50 @@ class ImportTemplateReader
         }
 
         return $rows;
+    }
+
+    /**
+     * Yield each <$element> of a ZIP entry as a small SimpleXMLElement, reading the
+     * XML as a stream so large worksheets are not parsed into one in-memory document.
+     *
+     * @return \Generator<int, SimpleXMLElement>
+     */
+    protected function streamElements(string $zipPath, string $entry, string $element): \Generator
+    {
+        // shortcut: zip:// cannot address archives whose path contains '#'; upload temp paths never do.
+        $reader = new XMLReader();
+        $previousErrors = libxml_use_internal_errors(true);
+        libxml_clear_errors();
+        if (! $reader->open('zip://' . $zipPath . '#' . $entry, null, LIBXML_NONET | LIBXML_COMPACT)) {
+            libxml_use_internal_errors($previousErrors);
+            throw new RuntimeException('ZIP entry "' . $entry . '" could not be read.');
+        }
+
+        try {
+            $document = new \DOMDocument();
+            while ($reader->read() && ! ($reader->nodeType === XMLReader::ELEMENT && $reader->localName === $element)) {
+            }
+            while ($reader->nodeType === XMLReader::ELEMENT && $reader->localName === $element) {
+                $node = @$reader->expand($document);
+                if ($node === false) {
+                    throw new RuntimeException('Invalid XML in ZIP entry "' . $entry . '".');
+                }
+                yield simplexml_import_dom($node);
+                if (! $reader->next($element)) {
+                    break;
+                }
+            }
+            // A read error ends the stream early; fail instead of importing a truncated sheet.
+            foreach (libxml_get_errors() as $error) {
+                if ($error->level >= LIBXML_ERR_ERROR) {
+                    throw new RuntimeException('Invalid XML in ZIP entry "' . $entry . '": ' . trim($error->message));
+                }
+            }
+        } finally {
+            $reader->close();
+            libxml_clear_errors();
+            libxml_use_internal_errors($previousErrors);
+        }
     }
 
     protected function resolveRequestedSheetName(string|int|null $requestedSheet, array $sheetNames, ?string $originalName = null): string

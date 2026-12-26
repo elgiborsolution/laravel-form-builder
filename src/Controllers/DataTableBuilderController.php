@@ -2,6 +2,7 @@
 namespace ESolution\DataSources\Controllers;
 
 use ESolution\DataSources\Support\SafeError;
+use ESolution\DataSources\Support\PerPage;
 use ESolution\DataSources\Models\DataTableBuilder;
 use ESolution\DataSources\Models\DataSource;
 use ESolution\DataSources\Support\Concerns\AppliesSearchFilter;
@@ -344,7 +345,6 @@ class DataTableBuilderController extends Controller
     $central = DataTableBuilder::where('code', $code)->first();
     $headers = $request->header('x-tenant');
     if (! empty($headers)) {
-      tenancy()->initialize($headers);
       if (DatabaseConnection::schema()->hasTable('data_table_builders')) {
         $tenant = DatabaseConnection::table('data_table_builders')->where('code', $code)->first();
         if ($tenant !== null) {
@@ -373,7 +373,6 @@ class DataTableBuilderController extends Controller
 
     $headers = $request->header('x-tenant');
     if (! empty($headers)) {
-      tenancy()->initialize($headers);
       if (DatabaseConnection::schema()->hasTable('data_table_builders')) {
         foreach (DatabaseConnection::table('data_table_builders')->orderBy('id')->get() as $builder) {
           $record = $this->normalizeBuilderRecord($builder);
@@ -582,7 +581,7 @@ class DataTableBuilderController extends Controller
       'api_config' => 'required|array',
       'runtime_params' => 'nullable|array',
       'page' => 'nullable|integer|min:1',
-      'per_page' => 'nullable|integer|min:1|max:100',
+      'per_page' => 'nullable|integer|min:1',
       'raw_response' => 'nullable|boolean',
     ]);
     $config = $validated['api_config'];
@@ -594,7 +593,7 @@ class DataTableBuilderController extends Controller
         return response()->json($rows);
       }
       $total = count($rows);
-      $perPage = max(1, min(100, (int) ($validated['per_page'] ?? 10)));
+      $perPage = PerPage::resolve($validated['per_page'] ?? null);
       $currentPage = max(1, (int) ($validated['page'] ?? 1));
       $offset = ($currentPage - 1) * $perPage;
       return response()->json([
@@ -796,7 +795,7 @@ class DataTableBuilderController extends Controller
     if ($message === '' || strlen($message) > 160) return 'Unable to complete the request.';
 
     $message = preg_replace('/(bearer\s+)[a-z0-9._~+\/-]+/i', '$1[REDACTED]', $message) ?? $message;
-    $message = preg_replace('/([?&](?:token|access_token|api[_-]?key|secret|password)=)[^&\s]*/i', '$1[REDACTED]', $message) ?? $message;
+    $message = preg_replace('/(https?:\/\/[^\s?#"\']*)[?#][^\s"\']*/i', '$1', $message) ?? $message;
     return preg_replace('#://[^/@\s]+@#', '://[REDACTED]@', $message) ?? $message;
   }
 
@@ -879,7 +878,10 @@ class DataTableBuilderController extends Controller
 
   protected function sanitizeCustomApiUrl(string $url): string
   {
-    return preg_replace('/([?&](?:token|access_token|api[_-]?key|secret|password)=)[^&]*/i', '$1[REDACTED]', $url) ?? $url;
+    // Any query parameter or userinfo may carry a credential: drop them, keep scheme/host/path.
+    $url = preg_replace('#://[^/@\s]+@#', '://[REDACTED]@', $url) ?? $url;
+
+    return preg_replace('/[?#].*$/s', '', $url) ?? $url;
   }
 
   protected function httpStatusText(int $status): string
@@ -928,7 +930,7 @@ class DataTableBuilderController extends Controller
 
     if ($ids !== []) $query->whereIn('id', $ids);
 
-    $payload = $query->get()
+    $payload = $query->lazy()
       ->map(function (DataTableBuilder $builder): array {
         $type = $this->normalizedBuilderType($builder->toArray());
         $payload = [
@@ -1294,7 +1296,6 @@ class DataTableBuilderController extends Controller
     $headers = $request->header('x-tenant');
     $alreadyUpdate = false;
     if(!empty($headers)){
-        tenancy()->initialize($headers);
         //if the tenant has table
         if(DatabaseConnection::schema()->hasTable('data_table_builders')){
           $schema = DatabaseConnection::schema();
@@ -1316,8 +1317,6 @@ class DataTableBuilderController extends Controller
           DatabaseConnection::table('data_table_builders')->updateOrInsert(['code' => $validated['code']], $values);
           $dataTableBuilder = DataTableBuilder::where('code', $validated['code'])->first();
           $alreadyUpdate = true;
-        }else{
-          tenancy()->end();
         }
     }
 
@@ -1352,7 +1351,6 @@ class DataTableBuilderController extends Controller
 
     $headers = $request->header('x-tenant');
     if(!empty($headers)){
-        tenancy()->initialize($headers);
         //if the tenant has table
         if(DatabaseConnection::schema()->hasTable('data_table_builders')){
           $dataTableBuilderInTenant = DatabaseConnection::table('data_table_builders')->where('code', $id)->first();
@@ -1360,8 +1358,6 @@ class DataTableBuilderController extends Controller
 
           DatabaseConnection::table('data_table_builders')->where('code', $id)->delete();
         }else{
-
-          tenancy()->end();
           $createdDate = date('Y-m-d', strtotime($dataTableBuilder->created_at));
           
           if($createdDate == date('Y-m-d')){

@@ -3,6 +3,7 @@
 namespace ESolution\DataSources\Controllers;
 
 use ESolution\DataSources\Support\SafeError;
+use ESolution\DataSources\Support\PerPage;
 use App\Http\Controllers\Controller;
 use ESolution\DataSources\Models\ImportConfig;
 use ESolution\DataSources\Models\ImportTable;
@@ -97,7 +98,7 @@ class ImportBuilderController extends Controller
             $query->where('enabled', filter_var($enabled, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? false);
         }
 
-        return $this->importResponse(true, 'Import builders retrieved successfully.', $query->paginate((int) $request->query('per_page', 10) ?: 10));
+        return $this->importResponse(true, 'Import builders retrieved successfully.', $query->paginate(PerPage::resolve($request->query('per_page'))));
     }
 
     public function defaults(): JsonResponse
@@ -445,7 +446,7 @@ class ImportBuilderController extends Controller
         if ($config === null) { return $this->importResponse(false, 'Import builder not found.', null, 404); }
         $batch = $this->stagingBatch($request, $config, $importUuid);
         if ($batch === null) { return $this->importResponse(false, 'Import staging batch not found.', null, 404); }
-        $perPage = min(max((int) $request->query('per_page', 20), 1), 100);
+        $perPage = PerPage::resolve($request->query('per_page'), 20);
         $records = ImportStagingRecord::query()->where('import_uuid', $batch->import_uuid)->orderBy('execution_order');
         if (in_array($request->query('status'), ['success', 'failed'], true)) { $records->where('status', $request->query('status')); }
         if ($request->filled('table_name')) { $records->where('table_name', $request->query('table_name')); }

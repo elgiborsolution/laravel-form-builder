@@ -78,7 +78,7 @@ class DataAPIBuilderController extends Controller
         }
 
         $payload = $query
-            ->get()
+            ->lazy()
             ->map(fn (ApiConfig $config): array => $this->serializeApiConfig($config))
             ->values()
             ->all();
