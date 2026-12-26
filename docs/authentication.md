@@ -39,9 +39,9 @@ Example:
 X-Tenant: tenant-id
 ```
 
-The tenant is only initialized for an authenticated user that passes the
-`datasources.select-tenant` gate (or your tenant policy `view`), and tenancy is ended after
-the request. See the README "Security" and "Permissions" sections.
+The tenant is only initialized for an authenticated user allowed by laravel-support's
+`TenantResolver` (the `elgibor.tenant-access` gate, else a matching `ELGIBOR_TENANT_USER_ATTRIBUTE`),
+and tenancy is ended after the request. See the README "Security" and "Permissions" sections.
 
 `X-Tenant` is also used by Package Builder to determine request scope:
 

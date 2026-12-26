@@ -2,6 +2,7 @@
 
 namespace ESolution\DataSources\Services;
 
+use ESolution\DataSources\Http\Responds;
 use ESolution\DataSources\Contracts\AfterExecuteHookInterface;
 use ESolution\DataSources\Support\PerPage;
 use ESolution\DataSources\Contracts\DataSourceBeforeExecuteHookInterface;
@@ -60,7 +61,7 @@ class DataQueryService
 
             // Re-check stored SQL at runtime (imports or old rows may predate the guard).
             if ($usesCustomQuery && ! DataSource::validateQuery((string) $dataSource->custom_query)) {
-                return response()->json([
+                return Responds::json([
                     'error' => 'This data source query is not allowed.',
                     'message' => 'This data source query is not allowed.',
                 ], 422);
@@ -98,12 +99,12 @@ class DataQueryService
 
             return $this->execute($request, $definition, $dataSource);
         } catch (InvalidRuntimeVariableException $e) {
-            return response()->json([
+            return Responds::json([
                 'error' => $e->getMessage(),
                 'message' => $e->getMessage(),
             ], 422);
         } catch (\InvalidArgumentException $e) {
-            return response()->json([
+            return Responds::json([
                 'error' => $e->getMessage(),
                 'message' => $e->getMessage(),
             ], 422);
@@ -131,7 +132,7 @@ class DataQueryService
 
             return $this->execute($request, $definition);
         } catch (InvalidRuntimeVariableException $e) {
-            return response()->json([
+            return Responds::json([
                 'error' => $e->getMessage(),
                 'message' => $e->getMessage(),
             ], 422);
@@ -153,7 +154,7 @@ class DataQueryService
 
             $validator = Validator::make($request->all(), ['params' => 'nullable|array']);
             if ($validator->fails()) {
-                return response()->json(['error' => $validator->errors(), 'message' => $validator->errors()->first()], 422);
+                return Responds::json(['error' => $validator->errors(), 'message' => $validator->errors()->first()], 422);
             }
 
             $invalid = $this->validateDetail($request);
@@ -176,7 +177,7 @@ class DataQueryService
                         )
                     );
                 } catch (\InvalidArgumentException $e) {
-                    return response()->json(['error' => $e->getMessage(), 'message' => $e->getMessage()], 422);
+                    return Responds::json(['error' => $e->getMessage(), 'message' => $e->getMessage()], 422);
                 }
             }
 
@@ -184,7 +185,7 @@ class DataQueryService
                 try {
                     $definition['table_name'] = $this->ensureStringQuery($this->resolveIdentifierTemplate($definition['table_name'], true));
                 } catch (\InvalidArgumentException $e) {
-                    return response()->json(['error' => $e->getMessage(), 'message' => $e->getMessage()], 422);
+                    return Responds::json(['error' => $e->getMessage(), 'message' => $e->getMessage()], 422);
                 }
             }
 
@@ -194,12 +195,12 @@ class DataQueryService
                         $definition['columns'][$key] = $this->ensureStringQuery($this->resolveIdentifierTemplate($column));
                     }
                 } catch (\InvalidArgumentException $e) {
-                    return response()->json(['error' => $e->getMessage(), 'message' => $e->getMessage()], 422);
+                    return Responds::json(['error' => $e->getMessage(), 'message' => $e->getMessage()], 422);
                 }
             }
 
             if (empty($definition['table_name']) && empty($definition['custom_query'])) {
-                return response()->json(['error' => 'Data source not found', 'message' => 'Data source not found'], 422);
+                return Responds::json(['error' => 'Data source not found', 'message' => 'Data source not found'], 422);
             }
 
             $startedAt = microtime(true);
@@ -226,7 +227,7 @@ class DataQueryService
                 $rawValue = $this->resolveFilterValue($request, $field, $parameter['default']);
             if ($rawValue === null || $rawValue === '') {
                 if (($parameter['required'] ?? false) === true) {
-                    return response()->json([
+                    return Responds::json([
                         'error' => "Parameter '$field' is required",
                         'message' => "Parameter '$field' is required",
                     ], 422);
@@ -272,7 +273,7 @@ class DataQueryService
             }
 
             if (!empty($result['error'])) {
-                return response()->json(['error' => $result['error'], 'message' => $result['error']], 400);
+                return Responds::json(['error' => $result['error'], 'message' => $result['error']], 400);
             }
 
             $result = $this->normalizeResultJsonColumns($result, $definition);
@@ -292,13 +293,13 @@ class DataQueryService
                 $responsePayload = $this->applyAfterExecuteHooks($request, $dataSource, $responsePayload);
             }
 
-            return response()->json($responsePayload);
+            return Responds::json($responsePayload);
         } catch (ApiHookException $e) {
-            return response()->json($e->toResponsePayload(), $e->getStatusCode());
+            return Responds::json($e->toResponsePayload(), $e->getStatusCode());
         } catch (InvalidRuntimeVariableException $e) {
-            return response()->json(['error' => $e->getMessage(), 'message' => $e->getMessage()], 422);
+            return Responds::json(['error' => $e->getMessage(), 'message' => $e->getMessage()], 422);
         } catch (\InvalidArgumentException $e) {
-            return response()->json(['error' => $e->getMessage(), 'message' => $e->getMessage()], 422);
+            return Responds::json(['error' => $e->getMessage(), 'message' => $e->getMessage()], 422);
         } finally {
             $this->executionConnectionName = $previousExecutionConnectionName;
             $this->queryBindings = $previousBindings;
@@ -1011,14 +1012,14 @@ class DataQueryService
             ]);
 
             if ($validator->fails()) {
-                return response()->json([
+                return Responds::json([
                     'error' => $validator->errors(),
                     'message' => 'Invalid payload params at row ' . strval(intval($key) + 1),
                 ], 400);
             }
 
             if (! in_array($normalizedFilter['operator'], self::ALLOWED_FILTER_OPERATORS, true)) {
-                return response()->json([
+                return Responds::json([
                     'error' => "Invalid filter operator: {$normalizedFilter['operator']}",
                     'message' => "Invalid filter operator: {$normalizedFilter['operator']}",
                 ], 400);

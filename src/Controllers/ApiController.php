@@ -1,6 +1,7 @@
 <?php
 namespace ESolution\DataSources\Controllers;
 
+use ESolution\DataSources\Http\Responds;
 use ESolution\DataSources\Support\SafeError;
 use ESolution\DataSources\Models\ApiConfig;
 use ESolution\DataSources\Contracts\BeforeExecuteHookInterface;
@@ -121,7 +122,7 @@ class ApiController extends Controller
                         }
                     }
 
-                    return response()->json(['status' => 404, 'error'=> 'API Builder tidak ditemukan', 'message'=>'API Builder tidak ditemukan'], 404);
+                    return Responds::json(['status' => 404, 'error'=> 'API Builder tidak ditemukan', 'message'=>'API Builder tidak ditemukan'], 404);
                 });
             }
 
@@ -142,7 +143,7 @@ class ApiController extends Controller
                 );
             });
         } catch (ApiHookException $exception) {
-            return response()->json(
+            return Responds::json(
                 $exception->toResponsePayload(),
                 $exception->getStatusCode()
             );
@@ -175,7 +176,7 @@ class ApiController extends Controller
           return null;
       }
 
-      return response()->json([
+      return Responds::json([
           'status' => 403,
           'error' => 'API Builder access denied',
           'message' => $requestScope === 'tenant'
@@ -239,7 +240,7 @@ class ApiController extends Controller
       }
 
       if (! $request->isMethod('POST')) {
-          return response()->json([
+          return Responds::json([
               'status' => 405,
               'error' => 'Method not allowed',
               'message' => 'Upload Builder only accepts POST requests',
@@ -249,7 +250,7 @@ class ApiController extends Controller
       $uploadConfig = $this->uploadConfigResolver()->resolve($path);
 
       if ($uploadConfig === null) {
-          return response()->json([
+          return Responds::json([
               'status' => 404,
               'error' => 'Upload Builder tidak ditemukan',
               'message' => 'Upload Builder tidak ditemukan',
@@ -287,7 +288,7 @@ class ApiController extends Controller
       $validator = Validator::make($request->all(), $rules);
 
       if ($validator->fails()) {
-          return response()->json([
+          return Responds::json([
               'success' => false,
               'message' => $validator->errors()->first(),
               'errors' => $validator->errors()->toArray(),
@@ -307,7 +308,7 @@ class ApiController extends Controller
               $paths[] = ['path' => $this->storeUploadedFile($file, $storageDisk, $basePath)];
           }
 
-          return response()->json([
+          return Responds::json([
               'success' => true,
               'message' => 'Upload success',
               'data' => $paths,
@@ -317,13 +318,13 @@ class ApiController extends Controller
       $file = $request->file('file');
 
       if (! $file instanceof UploadedFile) {
-          return response()->json([
+          return Responds::json([
               'success' => false,
               'message' => 'File is required',
           ], 422);
       }
 
-      return response()->json([
+      return Responds::json([
           'success' => true,
           'message' => 'Upload success',
           'data' => [
@@ -694,7 +695,7 @@ class ApiController extends Controller
           $this->applyRuntimeDefaults($request, $params);
           $request->merge($this->normalizeDeclaredArrayPayload($request->all(), $params));
       } catch (InvalidRuntimeVariableException $e) {
-          return response()->json([
+          return Responds::json([
               'status' => 422,
               'error' => SafeError::message($e),
               'message' => SafeError::message($e),
@@ -713,7 +714,7 @@ class ApiController extends Controller
         if($apiConfigs->method == 'POST'){
             if ($action === 'restore') {
                 if (empty($id)) {
-                    return response()->json(['status' => 400, 'error'=> "{$lookupKey} is required", 'message'=> "{$lookupKey} is required"], 400);
+                    return Responds::json(['status' => 400, 'error'=> "{$lookupKey} is required", 'message'=> "{$lookupKey} is required"], 400);
                 }
 
                 return $this->restore($request, $apiConfigs, $id);
@@ -734,7 +735,7 @@ class ApiController extends Controller
 
         if(in_array($apiConfigs->method, ['PUT', 'PATCH'], true)){
             if(empty($id)){
-              return response()->json(['status' => 400, 'error'=> "{$lookupKey} is required", 'message'=> "{$lookupKey} is required"], 400);
+              return Responds::json(['status' => 400, 'error'=> "{$lookupKey} is required", 'message'=> "{$lookupKey} is required"], 400);
             }
 
             return $this->update($request, $apiConfigs, $id);
@@ -743,13 +744,13 @@ class ApiController extends Controller
 
         if($apiConfigs->method == 'DELETE'){
             if(empty($id)){
-              return response()->json(['status' => 400, 'error'=> "{$lookupKey} is required", 'message'=> "{$lookupKey} is required"], 400);
+              return Responds::json(['status' => 400, 'error'=> "{$lookupKey} is required", 'message'=> "{$lookupKey} is required"], 400);
             }
 
             return $this->destroy($request, $apiConfigs, $id);
         }
 
-        return response()->json(['data' => []], 200);
+        return Responds::json(['data' => []], 200);
   }
 
   protected function tableHasDeletedAtColumn(string $tableName, ?string $connectionName = null): bool
@@ -1521,21 +1522,21 @@ class ApiController extends Controller
           $request->attributes->set('datasources.after_hit.before_data', []);
 
           $connection->commit();
-          return response()->json([
+          return Responds::json([
               "status" => 200,
               'message' => 'Data has been successfully created',
               'data' => []
           ], 201);
 
       } catch (ApiHookException $e) {
-          return response()->json(
+          return Responds::json(
               $e->toResponsePayload(),
               $e->getStatusCode()
           );
       } catch (\Exception $e) {
           $connection->rollBack();
           \Log::error("STORE API BUILDER ERROR => " . $e->getMessage());
-          return response()->json([
+          return Responds::json([
               "status" => 422,
               "data" => [],
               "error" => SafeError::message($e)
@@ -1552,7 +1553,7 @@ class ApiController extends Controller
           // Check the raw payload first so defaults cannot hide an omitted or null lookup input.
           $this->resolveParentLookupValues($request->all(), $lookupKeys);
       } catch (\InvalidArgumentException $exception) {
-          return response()->json(['status' => 422, 'data' => [], 'error' => SafeError::message($exception), 'message' => SafeError::message($exception)], 422);
+          return Responds::json(['status' => 422, 'data' => [], 'error' => SafeError::message($exception), 'message' => SafeError::message($exception)], 422);
       }
 
       if ($runtimeError = $this->prepareRuntimeRequest($request, $apiConfigs->params ?? [])) {
@@ -1681,18 +1682,18 @@ class ApiController extends Controller
           $request->attributes->set('datasources.after_hit.before_data', []);
 
           $connection->commit();
-          return response()->json(['status' => 200, 'message' => $message, 'data' => []], 201);
+          return Responds::json(['status' => 200, 'message' => $message, 'data' => []], 201);
       } catch (ApiHookException $exception) {
           if ($transactionStarted) {
               $connection->rollBack();
           }
-          return response()->json($exception->toResponsePayload(), $exception->getStatusCode());
+          return Responds::json($exception->toResponsePayload(), $exception->getStatusCode());
       } catch (\Exception $exception) {
           if ($transactionStarted) {
               $connection->rollBack();
           }
           \Log::error('CREATE OR UPDATE API BUILDER ERROR => ' . $exception->getMessage());
-          return response()->json([
+          return Responds::json([
               'status' => 422,
               'data' => [],
               'error' => SafeError::message($exception),
@@ -1812,7 +1813,7 @@ class ApiController extends Controller
         $parentContext = $this->resolveParentRecordContext($apiConfigs, $connection, $cleanParentTable, $id);
 
         if ($parentContext === null) {
-            return response()->json(['status' => 404, 'error' => 'Data not found', 'message' => 'Data not found'], 404);
+            return Responds::json(['status' => 404, 'error' => 'Data not found', 'message' => 'Data not found'], 404);
         }
 
         $lookupKey = $parentContext['lookup_key'];
@@ -1916,17 +1917,17 @@ class ApiController extends Controller
             $request->attributes->set('datasources.after_hit.before_data', []);
 
             $connection->commit();
-            return response()->json(["status" => 200, 'message' => 'Data has been successfully updated', 'data' => []], 201);
+            return Responds::json(["status" => 200, 'message' => 'Data has been successfully updated', 'data' => []], 201);
         } catch (ApiHookException $e) {
             $connection->rollBack();
-            return response()->json(
+            return Responds::json(
                 $e->toResponsePayload(),
                 $e->getStatusCode()
             );
         } catch (\Exception $e) {
             $connection->rollBack();
             \Log::error("STORE API BUILDER ERROR => " . $e->getMessage());
-            return response()->json([
+            return Responds::json([
                 "status" => 422,
                 "data" => [],
                 "error" => SafeError::message($e)
@@ -1976,7 +1977,7 @@ class ApiController extends Controller
         $parentContext = $this->resolveParentRecordContext($apiConfigs, $connection, $cleanParentTable, $id);
 
         if ($parentContext === null) {
-            return response()->json(['status' => 404, 'error' => 'Data not found', 'message' => 'Data not found'], 404);
+            return Responds::json(['status' => 404, 'error' => 'Data not found', 'message' => 'Data not found'], 404);
         }
 
         $lookupKey = $parentContext['lookup_key'];
@@ -2023,17 +2024,17 @@ class ApiController extends Controller
             }
 
             $connection->commit();
-            return response()->json(["status" => 200, 'message' => 'Data has been successfully deleted', 'data' => []], 201);
+            return Responds::json(["status" => 200, 'message' => 'Data has been successfully deleted', 'data' => []], 201);
         } catch (ApiHookException $e) {
             $connection->rollBack();
-            return response()->json(
+            return Responds::json(
                 $e->toResponsePayload(),
                 $e->getStatusCode()
             );
         } catch (\Exception $e) {
             $connection->rollBack();
             \Log::error("STORE API BUILDER ERROR => " . $e->getMessage());
-            return response()->json(["status" => 422, "data" => [], "error" => SafeError::message($e)], 422);
+            return Responds::json(["status" => 422, "data" => [], "error" => SafeError::message($e)], 422);
         }
     }
 
@@ -2259,7 +2260,7 @@ protected function collectArrayParamNames(array $params, array &$names = [], str
         $parentContext = $this->resolveParentRecordContext($apiConfigs, $connection, $cleanParentTable, $id);
 
         if ($parentContext === null) {
-            return response()->json(['status' => 404, 'error' => 'Data not found', 'message' => 'Data not found'], 404);
+            return Responds::json(['status' => 404, 'error' => 'Data not found', 'message' => 'Data not found'], 404);
         }
 
         $primarykey = $parentContext['primary_key'];
@@ -2307,17 +2308,17 @@ protected function collectArrayParamNames(array $params, array &$names = [], str
             $request->attributes->set('datasources.after_hit.result', $restoredRecord);
 
             $connection->commit();
-            return response()->json(["status" => 200, 'message' => 'Data has been successfully restored', 'data' => []], 201);
+            return Responds::json(["status" => 200, 'message' => 'Data has been successfully restored', 'data' => []], 201);
         } catch (ApiHookException $e) {
             $connection->rollBack();
-            return response()->json(
+            return Responds::json(
                 $e->toResponsePayload(),
                 $e->getStatusCode()
             );
         } catch (\Exception $e) {
             $connection->rollBack();
             \Log::error("STORE API BUILDER ERROR => " . $e->getMessage());
-            return response()->json(["status" => 422, "data" => [], "error" => SafeError::message($e)], 422);
+            return Responds::json(["status" => 422, "data" => [], "error" => SafeError::message($e)], 422);
         }
   }
 

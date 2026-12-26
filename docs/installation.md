@@ -12,7 +12,7 @@
 
 ## Requirements
 
-- PHP 8.2+
+- PHP 8.3+
 - Laravel 10 or 11
 - Database connection configured
 
@@ -32,14 +32,9 @@ Generate the default application registry stub:
 php artisan datasources:install
 ```
 
-This creates `app/Runtime/AppRuntimeVariableRegistry.php` only if the file does not already exist.
+This publishes `config/datasources.php` (an existing file is kept; `--force` overwrites it) and creates
+`app/Runtime/AppRuntimeVariableRegistry.php` only if the file does not already exist.
 No `AppServiceProvider` changes or manual registry binding are needed.
-
-If you want the config file published during the same step, add:
-
-```bash
-php artisan datasources:install --publish-config
-```
 
 ## Publish Assets
 

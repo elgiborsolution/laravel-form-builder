@@ -58,15 +58,28 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Routes
+    |--------------------------------------------------------------------------
+    |
+    | Every group is a sibling elgibor-solution/laravel-support
+    | PackageRoutes::api() group under prefix (+ version). 'enabled' => false
+    | registers no routes. ForceDatabaseConnection is appended to the
+    | management and tenant stacks in code.
+    |
+    */
     'routes' => [
+        'enabled' => true,
         'prefix' => env('DATASOURCES_ROUTE_PREFIX', 'api'),
         'version' => env('DATASOURCES_ROUTE_VERSION'),
         'name' => 'datasources.',
 
-        // Builder/admin routes. Every route additionally requires the matching
-        // ability from `permissions` below.
+        // Builder/admin (management) routes. Every route additionally requires
+        // the matching ability from `permissions` below.
+        'middleware' => ['api', 'auth:api'],
+
         'management' => [
-            'middleware' => ['api', 'auth:api'],
             'reserved_paths' => [
                 'data-source',
                 'data-picker',
@@ -79,11 +92,13 @@ return [
         // Generated runtime APIs (API Builder, Upload Builder, Import Builder
         // and data source runtime URLs). Each config's own middlewares are
         // appended. Set to ['api'] only if you intentionally expose public APIs.
+        // The catch-all dispatcher answers every other URL under this prefix.
         'dynamic' => [
             'prefix' => null,
             'middleware' => ['api', 'auth:api'],
         ],
 
+        // data-source-tenant/* routes (registered only with stancl/tenancy).
         'tenant' => [
             'enabled' => true,
             'middleware' => ['api', 'auth:api'],
@@ -92,17 +107,15 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Tenant access (X-Tenant / database_scope=tenant)
+    | Tenant access (X-Tenant / tenant_id with database_scope=tenant)
     |--------------------------------------------------------------------------
     |
-    | A tenant is only selected when the authenticated user passes the
-    | `datasources.select-tenant` gate, else a Tenant policy `view`, else when
-    | this user attribute equals the tenant key. Otherwise 403.
+    | Decided by elgibor-solution/laravel-support's TenantResolver
+    | (config/elgibor.php `tenancy`): the Gate `elgibor.tenant-access` when
+    | defined, else the user's ELGIBOR_TENANT_USER_ATTRIBUTE must equal the
+    | tenant key. Otherwise 403. (The 2.x `tenancy` key is removed.)
     |
     */
-    'tenancy' => [
-        'user_tenant_attribute' => 'tenant_id',
-    ],
 
     /*
     |--------------------------------------------------------------------------

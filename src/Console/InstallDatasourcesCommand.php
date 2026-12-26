@@ -2,17 +2,18 @@
 
 namespace ESolution\DataSources\Console;
 
-use ESolution\DataSources\Providers\DataSourcesServiceProvider;
+use ElgiborSolution\Support\Console\InstallsPackage;
 use ESolution\DataSources\Support\AppRuntimeVariableRegistryStub;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 
 class InstallDatasourcesCommand extends Command
 {
-    protected $signature = 'datasources:install {--publish-config : Also publish the package config file}';
+    use InstallsPackage;
 
-    protected $description = 'Install the default runtime registry stub for the data sources package.';
+    protected $signature = 'datasources:install {--force : Overwrite already published files}';
+
+    protected $description = 'Publish the data sources config, create the app runtime variable registry and print the next setup steps.';
 
     public function __construct(
         protected AppRuntimeVariableRegistryStub $stub
@@ -22,40 +23,28 @@ class InstallDatasourcesCommand extends Command
 
     public function handle(): int
     {
-        if ($this->option('publish-config')) {
-            $this->publishConfig();
-        }
+        $this->publishTags(['datasources-config']);
 
+        // The registry is app code once created: never overwritten, not even with --force.
         $targetPath = app_path('Runtime/AppRuntimeVariableRegistry.php');
-
         if (File::exists($targetPath)) {
             $this->components->warn('AppRuntimeVariableRegistry already exists, skipping generation.');
+        } else {
+            File::ensureDirectoryExists(dirname($targetPath));
+            if (File::put($targetPath, $this->stub->contents()) === false) {
+                $this->components->error('Unable to create AppRuntimeVariableRegistry.');
 
-            return self::SUCCESS;
+                return self::FAILURE;
+            }
+            $this->components->info("Created {$targetPath}");
         }
 
-        File::ensureDirectoryExists(dirname($targetPath));
-
-        $written = File::put($targetPath, $this->stub->contents());
-
-        if ($written === false) {
-            $this->components->error('Unable to create AppRuntimeVariableRegistry.');
-
-            return self::FAILURE;
-        }
-
-        $this->components->info("Created {$targetPath}");
-
-        return self::SUCCESS;
-    }
-
-    protected function publishConfig(): void
-    {
-        Artisan::call('vendor:publish', [
-            '--provider' => DataSourcesServiceProvider::class,
-            '--tag' => 'datasources-config',
+        $this->permissionsHint('datasources');
+        $this->nextSteps([
+            'php artisan migrate (migrations are loaded from the package)',
+            'Set LARAVEL_FORM_BUILDER_QUERY_CONNECTION to a connection whose DB user has SELECT-only grants (raw SQL data sources)',
         ]);
 
-        $this->output->write(Artisan::output());
+        return self::SUCCESS;
     }
 }

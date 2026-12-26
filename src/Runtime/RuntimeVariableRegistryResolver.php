@@ -32,13 +32,7 @@ class RuntimeVariableRegistryResolver
 
     protected function configuredRegistry(): mixed
     {
-        $configured = config('data-sources.runtime_variable_registry');
-
-        if ($configured === null || $configured === '') {
-            $configured = config('datasources.runtime_variable_registry');
-        }
-
-        return $configured;
+        return config('datasources.runtime_variable_registry');
     }
 
     protected function autoDiscoveredRegistry(): ?string

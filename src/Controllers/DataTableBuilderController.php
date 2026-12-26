@@ -1,6 +1,7 @@
 <?php
 namespace ESolution\DataSources\Controllers;
 
+use ESolution\DataSources\Http\Responds;
 use ESolution\DataSources\Support\SafeError;
 use ESolution\DataSources\Support\PerPage;
 use ESolution\DataSources\Models\DataTableBuilder;
@@ -48,7 +49,7 @@ class DataTableBuilderController extends Controller
       }
     }
     unset($builder);
-    return response()->json(['data' => $builders], 200);
+    return Responds::json(['data' => $builders], 200);
   }
 
 
@@ -63,7 +64,7 @@ class DataTableBuilderController extends Controller
   {
       $recordType = $request->input('type', 'table');
       if (! in_array($recordType, ['table', 'tabs'], true)) {
-          return response()->json(['error' => ['type' => ['The type field must be table or tabs.']], 'message' => 'Invalid Table Builder type.'], 422);
+          return Responds::json(['error' => ['type' => ['The type field must be table or tabs.']], 'message' => 'Invalid Table Builder type.'], 422);
       }
       if ($recordType === 'tabs') {
           return $this->validateTabsDetail($request);
@@ -85,7 +86,7 @@ class DataTableBuilderController extends Controller
           $validator = Validator::make($value, $validateFilter);
 
           if ($validator->fails()) {
-              return response()->json(['error'=>$validator->errors(), 'message'=>'Invalid payload filters at row '.strval(intval($key)+1)], 401);
+              return Responds::json(['error'=>$validator->errors(), 'message'=>'Invalid payload filters at row '.strval(intval($key)+1)], 401);
           }
       }
 
@@ -97,7 +98,7 @@ class DataTableBuilderController extends Controller
           $validator = Validator::make($value, $validateColumn);
 
           if ($validator->fails()) {
-              return response()->json(['error'=>$validator->errors(), 'message'=>'Invalid payload columns at row '.strval(intval($key)+1)], 401);
+              return Responds::json(['error'=>$validator->errors(), 'message'=>'Invalid payload columns at row '.strval(intval($key)+1)], 401);
           }
       }
 
@@ -116,7 +117,7 @@ class DataTableBuilderController extends Controller
           $validator = Validator::make($value, $validateFilter);
 
           if ($validator->fails()) {
-              return response()->json(['error'=>$validator->errors(), 'message'=>'Invalid payload actions at row '.strval(intval($key)+1)], 401);
+              return Responds::json(['error'=>$validator->errors(), 'message'=>'Invalid payload actions at row '.strval(intval($key)+1)], 401);
           }
       }
 
@@ -136,13 +137,13 @@ class DataTableBuilderController extends Controller
           $validator = Validator::make(is_array($params) ? $params : [], $validateParams);
 
           if ($validator->fails()) {
-              return response()->json(['error'=>$validator->errors(), 'message'=>'Invalid payload params'], 401);
+              return Responds::json(['error'=>$validator->errors(), 'message'=>'Invalid payload params'], 401);
           }
           if ($sourceType === 'data_source'
               && empty($params['data_source_code'])
               && empty($params['data_source_name'])
               && empty($params['data_source_id'])) {
-              return response()->json(['error' => ['params.data_source_code' => ['A data source is required.']], 'message' => 'Invalid payload params'], 422);
+              return Responds::json(['error' => ['params.data_source_code' => ['A data source is required.']], 'message' => 'Invalid payload params'], 422);
           }
       // }
 
@@ -161,7 +162,7 @@ class DataTableBuilderController extends Controller
       'tabs.*' => 'required|array',
     ]);
     if ($validator->fails()) {
-      return response()->json(['error' => $validator->errors(), 'message' => 'Invalid Tab Builder configuration.'], 422);
+      return Responds::json(['error' => $validator->errors(), 'message' => 'Invalid Tab Builder configuration.'], 422);
     }
 
     $recordCode = trim((string) $request->input('code'));
@@ -175,37 +176,37 @@ class DataTableBuilderController extends Controller
         'table_builder_code' => 'required|string|max:255',
       ]);
       if ($tabValidator->fails()) {
-        return response()->json(['error' => $tabValidator->errors(), 'message' => 'Invalid Tab Builder tab at row ' . $row . '.'], 422);
+        return Responds::json(['error' => $tabValidator->errors(), 'message' => 'Invalid Tab Builder tab at row ' . $row . '.'], 422);
       }
 
       $key = trim((string) $tab['key']);
       if (in_array($key, $keys, true)) {
-        return response()->json(['error' => ['tabs.' . $index . '.key' => ['Tab keys must be unique within a Tab Builder.']], 'message' => 'Duplicate tab key at row ' . $row . '.'], 422);
+        return Responds::json(['error' => ['tabs.' . $index . '.key' => ['Tab keys must be unique within a Tab Builder.']], 'message' => 'Duplicate tab key at row ' . $row . '.'], 422);
       }
       $keys[] = $key;
 
       $targetCode = trim((string) $tab['table_builder_code']);
       if ($targetCode === $recordCode) {
-        return response()->json(['error' => ['tabs.' . $index . '.table_builder_code' => ['A Tab Builder cannot reference itself.']], 'message' => 'Tab Builder references contain a cycle.'], 422);
+        return Responds::json(['error' => ['tabs.' . $index . '.table_builder_code' => ['A Tab Builder cannot reference itself.']], 'message' => 'Tab Builder references contain a cycle.'], 422);
       }
 
       $target = $this->findVisibleBuilder($request, $targetCode);
       if ($target === null) {
-        return response()->json(['error' => ['tabs.' . $index . '.table_builder_code' => ['The selected Table Builder does not exist.']], 'message' => 'Tab Builder reference "' . $targetCode . '" was not found.'], 422);
+        return Responds::json(['error' => ['tabs.' . $index . '.table_builder_code' => ['The selected Table Builder does not exist.']], 'message' => 'Tab Builder reference "' . $targetCode . '" was not found.'], 422);
       }
       $targetType = $this->normalizedBuilderType($target);
       if ($targetType !== $tab['type']) {
-        return response()->json(['error' => ['tabs.' . $index . '.type' => ['The selected record type does not match this tab.']], 'message' => 'Tab Builder reference type does not match at row ' . $row . '.'], 422);
+        return Responds::json(['error' => ['tabs.' . $index . '.type' => ['The selected record type does not match this tab.']], 'message' => 'Tab Builder reference type does not match at row ' . $row . '.'], 422);
       }
 
       if ($tab['type'] === 'tabs') {
         foreach (['source_type', 'default_params', 'count'] as $unsupported) {
           if (array_key_exists($unsupported, $tab)) {
-            return response()->json(['error' => ['tabs.' . $index . '.' . $unsupported => ['Container tabs cannot define table parameters or counts.']], 'message' => 'Container tabs only accept a Tab Builder reference.'], 422);
+            return Responds::json(['error' => ['tabs.' . $index . '.' . $unsupported => ['Container tabs cannot define table parameters or counts.']], 'message' => 'Container tabs only accept a Tab Builder reference.'], 422);
           }
         }
         if ($this->tabBuilderGraphReaches($request, $targetCode, $recordCode, [])) {
-          return response()->json(['error' => ['tabs.' . $index . '.table_builder_code' => ['This reference would create a Tab Builder cycle.']], 'message' => 'Tab Builder references contain a cycle.'], 422);
+          return Responds::json(['error' => ['tabs.' . $index . '.table_builder_code' => ['This reference would create a Tab Builder cycle.']], 'message' => 'Tab Builder references contain a cycle.'], 422);
         }
         continue;
       }
@@ -213,39 +214,39 @@ class DataTableBuilderController extends Controller
       $params = $this->normalizeJsonPayload($target['params'] ?? null, 'data_table_builders.reference.params');
       $sourceType = (string) ($params['source_type'] ?? 'data_source');
       if (! in_array($sourceType, ['data_source', 'custom_api'], true)) {
-        return response()->json(['error' => ['tabs.' . $index . '.source_type' => ['The referenced table has an invalid source type.']], 'message' => 'Invalid Table Builder source type.'], 422);
+        return Responds::json(['error' => ['tabs.' . $index . '.source_type' => ['The referenced table has an invalid source type.']], 'message' => 'Invalid Table Builder source type.'], 422);
       }
       if (isset($tab['default_params'])) {
         if (! $this->isScalarParameterMap($tab['default_params'])) {
-          return response()->json(['error' => ['tabs.' . $index . '.default_params' => ['Default parameters must be key/value pairs with scalar values.']], 'message' => 'Tab default parameters must be scalar values.'], 422);
+          return Responds::json(['error' => ['tabs.' . $index . '.default_params' => ['Default parameters must be key/value pairs with scalar values.']], 'message' => 'Tab default parameters must be scalar values.'], 422);
         }
       }
       if (isset($tab['count'])) {
         if (! is_array($tab['count'])) {
-          return response()->json(['error' => ['tabs.' . $index . '.count' => ['Count configuration must be an object.']], 'message' => 'Invalid Tab Builder count configuration.'], 422);
+          return Responds::json(['error' => ['tabs.' . $index . '.count' => ['Count configuration must be an object.']], 'message' => 'Invalid Tab Builder count configuration.'], 422);
         }
         $countSource = (string) ($tab['count']['source_type'] ?? $sourceType);
         $countMode = $tab['count']['mode'] ?? null;
         if ($countMode !== null && ! in_array($countMode, ['automatic', 'manual'], true)) {
-          return response()->json(['error' => ['tabs.' . $index . '.count.mode' => ['Count mode must be automatic or manual.']], 'message' => 'Invalid Tab Builder count mode.'], 422);
+          return Responds::json(['error' => ['tabs.' . $index . '.count.mode' => ['Count mode must be automatic or manual.']], 'message' => 'Invalid Tab Builder count mode.'], 422);
         }
         if (! in_array($countSource, ['data_source', 'custom_api'], true)) {
-          return response()->json(['error' => ['tabs.' . $index . '.count.source_type' => ['Select a Data Source or custom API for the count.']], 'message' => 'Invalid Tab Builder count source.'], 422);
+          return Responds::json(['error' => ['tabs.' . $index . '.count.source_type' => ['Select a Data Source or custom API for the count.']], 'message' => 'Invalid Tab Builder count source.'], 422);
         }
         if ($countMode === null && $countSource !== $sourceType) {
-          return response()->json(['error' => ['tabs.' . $index . '.count.source_type' => ['Count source must match the referenced table source.']], 'message' => 'Invalid Tab Builder count source.'], 422);
+          return Responds::json(['error' => ['tabs.' . $index . '.count.source_type' => ['Count source must match the referenced table source.']], 'message' => 'Invalid Tab Builder count source.'], 422);
         }
         if (isset($tab['count']['path']) && ! is_string($tab['count']['path'])) {
-          return response()->json(['error' => ['tabs.' . $index . '.count.path' => ['The count path must be a string.']], 'message' => 'Invalid Tab Builder count path.'], 422);
+          return Responds::json(['error' => ['tabs.' . $index . '.count.path' => ['The count path must be a string.']], 'message' => 'Invalid Tab Builder count path.'], 422);
         }
         if ($countMode === 'automatic') {
           if ($sourceType !== 'data_source' || empty($params['pagination'])) {
-            return response()->json(['error' => ['tabs.' . $index . '.count.mode' => ['Automatic counts require a paginated Data Source table. Configure a manual count instead.']], 'message' => 'Automatic count is unavailable for the selected table.'], 422);
+            return Responds::json(['error' => ['tabs.' . $index . '.count.mode' => ['Automatic counts require a paginated Data Source table. Configure a manual count instead.']], 'message' => 'Automatic count is unavailable for the selected table.'], 422);
           }
           continue;
         }
         if (isset($tab['count']['default_params']) && ! $this->isScalarParameterMap($tab['count']['default_params'])) {
-          return response()->json(['error' => ['tabs.' . $index . '.count.default_params' => ['Default parameters must be key/value pairs with scalar values.']], 'message' => 'Invalid count parameters.'], 422);
+          return Responds::json(['error' => ['tabs.' . $index . '.count.default_params' => ['Default parameters must be key/value pairs with scalar values.']], 'message' => 'Invalid count parameters.'], 422);
         }
         if ($countMode === 'manual') {
           $manualValidator = Validator::make($tab['count'], [
@@ -255,10 +256,10 @@ class DataTableBuilderController extends Controller
             'data_source_id' => 'nullable|integer',
           ]);
           if ($manualValidator->fails()) {
-            return response()->json(['error' => $manualValidator->errors(), 'message' => 'Invalid manual count configuration.'], 422);
+            return Responds::json(['error' => $manualValidator->errors(), 'message' => 'Invalid manual count configuration.'], 422);
           }
           if ($countSource === 'data_source' && empty($tab['count']['data_source_code']) && empty($tab['count']['data_source_id'])) {
-            return response()->json(['error' => ['tabs.' . $index . '.count.data_source_code' => ['A count Data Source is required.']], 'message' => 'Select a Data Source for the manual count.'], 422);
+            return Responds::json(['error' => ['tabs.' . $index . '.count.data_source_code' => ['A count Data Source is required.']], 'message' => 'Select a Data Source for the manual count.'], 422);
           }
         }
         if ($countSource === 'custom_api') {
@@ -268,10 +269,10 @@ class DataTableBuilderController extends Controller
             'path' => 'nullable|string|max:255',
           ]);
           if ($countValidator->fails()) {
-            return response()->json(['error' => $countValidator->errors(), 'message' => 'Invalid custom API count configuration.'], 422);
+            return Responds::json(['error' => $countValidator->errors(), 'message' => 'Invalid custom API count configuration.'], 422);
           }
           if (isset($tab['count']['default_params']) && ! $this->isScalarParameterMap($tab['count']['default_params'])) {
-            return response()->json(['error' => ['tabs.' . $index . '.count.default_params' => ['Default parameters must be key/value pairs with scalar values.']], 'message' => 'Invalid custom API count parameters.'], 422);
+            return Responds::json(['error' => ['tabs.' . $index . '.count.default_params' => ['Default parameters must be key/value pairs with scalar values.']], 'message' => 'Invalid custom API count parameters.'], 422);
           }
           $apiValidator = Validator::make($tab['count']['api_config'], [
             'type' => 'required|in:internal,external',
@@ -288,14 +289,14 @@ class DataTableBuilderController extends Controller
             'body_params.*.value' => 'nullable',
           ]);
           if ($apiValidator->fails()) {
-            return response()->json(['error' => $apiValidator->errors(), 'message' => 'Invalid custom API count request settings.'], 422);
+            return Responds::json(['error' => $apiValidator->errors(), 'message' => 'Invalid custom API count request settings.'], 422);
           }
         }
       }
     }
 
     if (! in_array((string) $request->input('default_tab'), $keys, true)) {
-      return response()->json(['error' => ['default_tab' => ['The default tab must match one of the tab keys.']], 'message' => 'Invalid Tab Builder default tab.'], 422);
+      return Responds::json(['error' => ['default_tab' => ['The default tab must match one of the tab keys.']], 'message' => 'Invalid Tab Builder default tab.'], 422);
     }
 
     return null;
@@ -560,7 +561,7 @@ class DataTableBuilderController extends Controller
 
     try {
       $rows = $this->executeCustomApiConfig($request, $config, [], $context);
-      return response()->json(['success' => true, 'data' => $rows, 'count' => count($rows), 'message' => 'API connection successful. ' . count($rows) . ' records found.']);
+      return Responds::json(['success' => true, 'data' => $rows, 'count' => count($rows), 'message' => 'API connection successful. ' . count($rows) . ' records found.']);
     } catch (\Throwable $exception) {
       $error = $this->normalizeCustomApiTestError($exception, $context);
       Log::warning('Custom API test failed.', [
@@ -574,7 +575,7 @@ class DataTableBuilderController extends Controller
       $httpStatus = $error['data']['type'] === 'http_error'
         ? ($error['data']['status'] ?? 422)
         : 422;
-      return response()->json($error, $httpStatus);
+      return Responds::json($error, $httpStatus);
     }
   }
 
@@ -596,20 +597,20 @@ class DataTableBuilderController extends Controller
       $context = [];
       $rows = $this->executeCustomApiConfig($request, $config, $validated['runtime_params'] ?? [], $context, (bool) ($validated['raw_response'] ?? false));
       if (($validated['raw_response'] ?? false) === true || ($validated['raw_response'] ?? false) === 1 || ($validated['raw_response'] ?? false) === '1') {
-        return response()->json($rows);
+        return Responds::json($rows);
       }
       $total = count($rows);
       $perPage = PerPage::resolve($validated['per_page'] ?? null);
       $currentPage = max(1, (int) ($validated['page'] ?? 1));
       $offset = ($currentPage - 1) * $perPage;
-      return response()->json([
+      return Responds::json([
         'data' => array_slice($rows, $offset, $perPage),
         'total' => $total,
         'current_page' => $currentPage,
         'per_page' => $perPage,
       ]);
     } catch (\Throwable $exception) {
-      return response()->json(['message' => 'API request failed: ' . $this->safeApiErrorMessage($exception)], 422);
+      return Responds::json(['message' => 'API request failed: ' . $this->safeApiErrorMessage($exception)], 422);
     }
   }
 
@@ -959,7 +960,7 @@ class DataTableBuilderController extends Controller
       ->all();
 
     $json = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-    if ($json === false) return response()->json(['message' => 'Failed to generate export file.'], 500);
+    if ($json === false) return Responds::json(['message' => 'Failed to generate export file.'], 500);
 
     return response()->streamDownload(
       static function () use ($json): void { echo $json; },
@@ -979,7 +980,7 @@ class DataTableBuilderController extends Controller
       try {
         $rows = json_decode($rows, true, 512, JSON_THROW_ON_ERROR);
       } catch (\JsonException) {
-        return response()->json(['message' => 'Invalid JSON format in rows payload.'], 422);
+        return Responds::json(['message' => 'Invalid JSON format in rows payload.'], 422);
       }
     }
 
@@ -988,12 +989,12 @@ class DataTableBuilderController extends Controller
       'rows.*' => ['required', 'array'],
     ]);
     if ($validator->fails()) {
-      return response()->json([
+      return Responds::json([
         'message' => $validator->errors()->first('rows') ?: 'Invalid import format: rows must be an array.',
         'errors' => $validator->errors()->toArray(),
       ], 422);
     }
-    if ($rows === []) return response()->json(['message' => 'No data to import.'], 422);
+    if ($rows === []) return Responds::json(['message' => 'No data to import.'], 422);
 
     $rows = $this->orderImportedTableBuilderRows($rows);
     $summary = ['selected' => count($rows), 'imported' => 0, 'skipped' => 0, 'failed' => 0];
@@ -1092,10 +1093,10 @@ class DataTableBuilderController extends Controller
     } catch (\Throwable $exception) {
       $connection->rollBack();
       Log::error('Table Builder import failed.', ['exception' => $exception->getMessage()]);
-      return response()->json(['message' => 'Failed to import Table Builders.'], 422);
+      return Responds::json(['message' => 'Failed to import Table Builders.'], 422);
     }
 
-    return response()->json([
+    return Responds::json([
       'status' => 200,
       'message' => 'Import completed.',
       ...$summary,
@@ -1218,7 +1219,7 @@ class DataTableBuilderController extends Controller
     $dataTableBuilder = DataTableBuilder::create($attributes);
 
 
-    return response()->json(["status" => 200, 'message' => 'Data table builder created', 'data'=>$dataTableBuilder], 201);
+    return Responds::json(["status" => 200, 'message' => 'Data table builder created', 'data'=>$dataTableBuilder], 201);
   }
 
 
@@ -1233,15 +1234,15 @@ class DataTableBuilderController extends Controller
   {
     $dataTableBuilder = $this->findVisibleBuilder($request, (string) $id);
     if ($dataTableBuilder === null) {
-      return response()->json(['error' => 'Data table builder not found', 'message' => 'Data table builder not found'], 400);
+      return Responds::notFound(['error' => 'Data table builder not found', 'message' => 'Data table builder not found']);
     }
     try {
       $resolved = $this->resolveTabsForResponse($request, $dataTableBuilder);
     } catch (\RuntimeException $exception) {
-      return response()->json(['error' => SafeError::message($exception), 'message' => SafeError::message($exception)], 409);
+      return Responds::json(['error' => SafeError::message($exception), 'message' => SafeError::message($exception)], 409);
     }
     $resolved['used_by'] = $this->usedByForCode((string) $id, $request);
-    return response()->json(['status' => 200, 'data' => $resolved], 200);
+    return Responds::json(['status' => 200, 'data' => $resolved], 200);
   }
 
 
@@ -1256,7 +1257,7 @@ class DataTableBuilderController extends Controller
   {
     $dataTableBuilder = DataTableBuilder::where('code', $id)->first();
     if (empty($dataTableBuilder)) {
-        return response()->json(['error' => 'Data table builder not found', 'message' => 'Data table builder not found'], 400);
+        return Responds::notFound(['error' => 'Data table builder not found', 'message' => 'Data table builder not found']);
     }
 
     $type = $request->input('type', $dataTableBuilder->type ?? 'table');
@@ -1279,7 +1280,7 @@ class DataTableBuilderController extends Controller
     }
 
     if ($validated['code'] !== (string) $id && $this->usedByForCode((string) $id, $request) !== []) {
-      return response()->json(['error' => ['code' => ['This code is used by a Tab Builder and cannot be changed.']], 'message' => 'This Table Builder is used by another Tab Builder.'], 422);
+      return Responds::json(['error' => ['code' => ['This code is used by a Tab Builder and cannot be changed.']], 'message' => 'This Table Builder is used by another Tab Builder.'], 422);
     }
 
     $attributes = ['code' => $validated['code'], 'name' => $validated['name'], 'type' => $type === 'tabs' ? 'tabs' : 'table'];
@@ -1306,7 +1307,7 @@ class DataTableBuilderController extends Controller
         if(DatabaseConnection::schema()->hasTable('data_table_builders')){
           $schema = DatabaseConnection::schema();
           if ($type === 'tabs' && (! $schema->hasColumn('data_table_builders', 'type') || ! $schema->hasColumn('data_table_builders', 'default_tab') || ! $schema->hasColumn('data_table_builders', 'tabs'))) {
-            return response()->json(['message' => 'Run the Tab Builder schema migration for this tenant before saving tabs.'], 422);
+            return Responds::json(['message' => 'Run the Tab Builder schema migration for this tenant before saving tabs.'], 422);
           }
           $values = [
             'name' => $attributes['name'],
@@ -1330,7 +1331,7 @@ class DataTableBuilderController extends Controller
         $dataTableBuilder->update($attributes);
     }
 
-    return response()->json(["status" => 200, 'message' => 'Data table builder updated', 'data'=>$dataTableBuilder], 201);
+    return Responds::json(["status" => 200, 'message' => 'Data table builder updated', 'data'=>$dataTableBuilder], 201);
   }
 
   /**
@@ -1344,11 +1345,11 @@ class DataTableBuilderController extends Controller
   {
     $dataTableBuilder = DataTableBuilder::where('code', $id)->first();
     if (empty($dataTableBuilder)) {
-      return response()->json(['error' => 'Data table builder not found'], 400);
+      return Responds::notFound(['error' => 'Data table builder not found']);
     }
     $usedBy = $this->usedByForCode((string) $id, $request);
     if ($usedBy !== []) {
-      return response()->json([
+      return Responds::json([
         'error' => 'Data table builder is used by one or more Tab Builders.',
         'message' => 'Remove this reference before deleting the Table Builder.',
         'used_by' => $usedBy,
@@ -1360,7 +1361,7 @@ class DataTableBuilderController extends Controller
         //if the tenant has table
         if(DatabaseConnection::schema()->hasTable('data_table_builders')){
           $dataTableBuilderInTenant = DatabaseConnection::table('data_table_builders')->where('code', $id)->first();
-          if(empty($dataTableBuilderInTenant)) return response()->json(['error' => 'You not allowed to delete data central'], 400);
+          if(empty($dataTableBuilderInTenant)) return Responds::json(['error' => 'You not allowed to delete data central'], 400);
 
           DatabaseConnection::table('data_table_builders')->where('code', $id)->delete();
         }else{
@@ -1371,7 +1372,7 @@ class DataTableBuilderController extends Controller
               $dataTableBuilder->delete();
           }else{
 
-              return response()->json(['error' => 'You not allowed to delete data central'], 400);
+              return Responds::json(['error' => 'You not allowed to delete data central'], 400);
           }
 
         }
@@ -1382,7 +1383,7 @@ class DataTableBuilderController extends Controller
        $dataTableBuilder->delete();
     }
 
-    return response()->json(['message' => 'Data table builder deleted']);
+    return Responds::json(['message' => 'Data table builder deleted']);
   }
 
 }

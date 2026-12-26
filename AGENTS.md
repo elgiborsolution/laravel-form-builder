@@ -4,8 +4,8 @@ Backend builder layer for Laravel: stored data sources (table or custom SQL), ge
 
 ## Install
 
-- `composer require elgibor-solution/laravel-form-builder` (PHP ^8.2, Laravel 12/13). Provider `ESolution\DataSources\Providers\DataSourcesServiceProvider` is auto-discovered.
-- `php artisan datasources:install [--publish-config]` writes `app/Runtime/AppRuntimeVariableRegistry.php` if missing.
+- `composer require elgibor-solution/laravel-form-builder` (PHP ^8.3, Laravel 12/13; pulls in `elgibor-solution/laravel-support` ^1.1). Provider `ESolution\DataSources\Providers\DataSourcesServiceProvider` is auto-discovered.
+- `php artisan datasources:install [--force]` publishes `datasources-config` (kept unless `--force`), writes `app/Runtime/AppRuntimeVariableRegistry.php` if missing (never overwritten) and prints permissions + next steps.
 - Publish tags: `datasources-config` (`config/datasources.php`), `datasources-migrations`.
 - Migrations are **auto-loaded** (`loadMigrationsFrom`); publishing them is optional. Run `php artisan migrate`.
 - Env: `LARAVEL_FORM_BUILDER_DB_CONNECTION` (falls back to `DB_CONNECTION`), strongly recommended in production `LARAVEL_FORM_BUILDER_QUERY_CONNECTION` (SELECT-only DB user). Optional: `DATASOURCES_ROUTE_PREFIX` (default `api`), `DATASOURCES_ROUTE_VERSION`, `LARAVEL_FORM_BUILDER_MAX_PER_PAGE`, `LARAVEL_FORM_BUILDER_QUERY_TIMEOUT`, `LARAVEL_FORM_BUILDER_CUSTOM_API_ALLOWED_HOSTS`, `LARAVEL_FORM_BUILDER_UPLOAD_DISK`, `LARAVEL_FORM_BUILDER_ALLOW_HOOK_GENERATION`.
@@ -25,7 +25,7 @@ No facade. Apps mostly use HTTP routes; PHP extension points:
 | Models | `DataSource`, `DataSourceParameter`, `ApiConfig`, `ApiTable`, `ApiHook`, `ApiListener`, `ApiPermission`, `FormBuilder`, `DataPicker`, `DataTableBuilder`, `ImportConfig`, `ImportTable`, `ImportStagingBatch`, `ImportStagingRecord`, `UploadConfig` (all in `Models\`). |
 | `Http\Middleware\ForceDatabaseConnection` | Route middleware: `ForceDatabaseConnection:<connection>` forces a connection; without an argument it selects the `X-Tenant` tenant through `Support\DataSourceConnectionScope`. |
 
-Routes (prefix `{prefix}/{version}`, default `api/`). Management middleware `['api','auth:api', ForceDatabaseConnection]`; abilities are the `permissions` config keys:
+Routes (prefix `{prefix}/{version}`, default `api/`), registered as sibling laravel-support `PackageRoutes::api('datasources', ...)` groups (management, tenant, dynamic). Management middleware `routes.middleware` (`['api','auth:api']`) + `ForceDatabaseConnection` (appended in code); abilities are the `permissions` config keys. Every JSON body goes through `Http\Responds` (envelope off: the legacy `JsonResponse`; on: the envelope, only on this package's routes):
 
 | Method | Path | Ability | Purpose |
 |---|---|---|---|
@@ -45,7 +45,7 @@ Routes (prefix `{prefix}/{version}`, default `api/`). Management middleware `['a
 
 Full spec of every route (request/response schemas, `x-permission`): `docs/openapi.json` (default `api` prefix; generated runtime endpoints appear only as the catch-all `{dynamicPath}` / `{endpoint}/import*` routes). `GET form-builder/postman` still streams a Postman collection generated in `FormBuilderController::buildPostmanCollection()` (form-builder endpoints only; omits `GET form-builder/id/{id}` and `PATCH form-builder/{id}/status`; hard-codes `/api`, no `Authorization` header).
 
-## Config (`config/datasources.php`, also merged as `laravel-form-builder` and `data-sources`)
+## Config (`config/datasources.php`, key `datasources` only)
 
 - `database_connection`: connection for package models/queries.
 - `middleware_connections.rules`: middleware signature → connection forced before it runs.
@@ -53,8 +53,8 @@ Full spec of every route (request/response schemas, `x-permission`): `docs/opena
 - `default_api_middlewares`: default middlewares for API configs that set none (also returned by `data-api-builder/defaults`).
 - `pagination.max_per_page`: cap for every client `per_page` (default 100).
 - `upload_storage`: disk, base path, default allowed extensions.
-- `routes`: prefix, version, name, `management` / `dynamic` / `tenant` middleware (+ `management.reserved_paths`, `tenant.enabled`, `dynamic.prefix`).
-- `tenancy.user_tenant_attribute`: user attribute compared with the tenant key (default `tenant_id`).
+- `routes`: `enabled`, `prefix`, `version`, `name`, `middleware` (management), `management.reserved_paths`, `dynamic.{prefix,middleware}`, `tenant.{enabled,middleware}`.
+- Tenancy: none here; laravel-support `config/elgibor.php` `tenancy` (gate `elgibor.tenant-access`, `ELGIBOR_TENANT_USER_ATTRIBUTE`). Envelope: `elgibor.responses.envelope` (`ELGIBOR_RESPONSE_ENVELOPE`, default off).
 - `permissions`: key → ability map (below); `null` skips that check.
 - `query_connection`, `query_timeout`: connection + statement timeout for custom SQL.
 - `custom_api.allowed_hosts`, `custom_api.timeout`: Table Builder outbound HTTP.
@@ -63,11 +63,11 @@ Full spec of every route (request/response schemas, `x-permission`): `docs/opena
 ## Permissions
 
 `FormBuilder.DataSources.{View,Create,Edit,Delete,Run,Debug}`, `FormBuilder.Apis.{View,Create,Edit,Delete}`, `FormBuilder.Forms.{View,Create,Edit,Delete}`, `FormBuilder.Imports.{View,Create,Edit,Delete}`, `FormBuilder.Uploads.{View,Create,Edit,Delete}`, `FormBuilder.Tables.{View,Create,Edit,Delete,Run}`, `FormBuilder.DataPickers.{View,Create,Edit,Delete}`, `FormBuilder.Hooks.Create`.
-Checked by route `Authorize` middleware (`DataSourcesServiceProvider::can()`), the form-builder fallback in `ApiController`, `DataQueryService::debugAllowed()` (`Debug`) and `Support\HookGeneration::authorize()` (`Hooks.Create`). Tenant selection additionally uses the optional `datasources.select-tenant` gate.
+Checked by route `Authorize` middleware (`DataSourcesServiceProvider::can()`), the form-builder fallback in `ApiController`, `DataQueryService::debugAllowed()` (`Debug`) and `Support\HookGeneration::authorize()` (`Hooks.Create`). Tenant selection is authorized by laravel-support's `TenantResolver::allows()` (gate `elgibor.tenant-access`, else the user's tenant attribute).
 
 ## Events
 
-- `Events\AfterRunnerApiBuiderEvent` (aliased to `App\Events\AfterRunnerApiBuiderEvent` if the app has none): dispatched by `Services\AfterHitApiDispatcher` after a **successful** API Builder response, only when the API config names a listener class that exists (the listener is registered on the fly). Fields: `apiConfig`, `request`, `response`, `resolvedId`, `payload`, `result`, `action` (create/update/delete...), `beforeData`.
+- `Events\AfterRunnerApiBuiderEvent` (aliased to `App\Events\AfterRunnerApiBuiderEvent` if the app has none): dispatched by `Services\AfterHitApiDispatcher` after a **successful** API Builder response, only when the API config names a listener class that exists (the listener is registered on the fly). Fields: `apiConfig`, `request`, `response` (enveloped when the envelope is on), `resolvedId`, `payload`, `result`, `action` (create/update/delete...), `beforeData`.
 - No webhooks/callbacks.
 
 ## Testing in apps
@@ -76,6 +76,8 @@ No fake yet. Use Orchestra Testbench / feature tests against the real routes: `a
 
 ## Invariants (do not break)
 
+- Both envelope modes: off = byte-identical 2.2.1 bodies and status codes (incl. the HTTP 400 "not found" answers; pinned by `tests/Feature/LegacyResponsesTest.php` + `tests/Fixtures/legacy/responses.json`, never re-record to make a change pass); on = `Http\Responds` envelope. New JSON responses go through `Responds::json()` (`Responds::notFound()` for the legacy 400s).
+- Never read `X-Tenant`/`tenant_id` for authorization: they only select; access is `TenantResolver::allows()` on the looked-up tenant key (resolve the scoped resolver per use, never inject it into a singleton); background work uses `TenantResolver::runAs()`.
 - Tenant selection (`X-Tenant`) is authorized only through `Support\DataSourceConnectionScope`: `ForceDatabaseConnection` runs it on the management, tenant and import route groups (after auth), and `ApiController::handleRequest` runs it for the catch-all dispatcher. Controllers must not call `tenancy()->initialize()` / `end()` directly or trust the raw header.
 - Every management route keeps its `permissions` ability; runtime routes stay behind `routes.dynamic.middleware` (auth by default). New routes add a config key, never a hard-coded ability string. Abilities are `Module.Resource.Action`.
 - Custom SQL: single `SELECT`, keyword deny-list, all request values bound (`?`); identifiers only from allow-listed `identifier` runtime variables. No `*Raw` with request data.
@@ -89,6 +91,6 @@ No fake yet. Use Orchestra Testbench / feature tests against the real routes: `a
 
 - `composer install`, then `composer test` (PHPUnit; `tests/Unit`, `tests/Feature`, helpers in `tests/Support`).
 - `composer openapi` regenerates `docs/openapi.json` (dedoc/scramble via Testbench, `tools/openapi.php`); `composer openapi:check` fails if it is stale (CI, PHP 8.4/Laravel 13 cell). Rerun after changing routes, controllers, validation rules or models, and regenerate on Laravel 13: Laravel 12 types some untyped JSON responses differently.
-- `composer validate --strict`, `composer audit`.
-- CI (`.github/workflows/ci.yml`): PHP 8.3/Laravel 12 and PHP 8.4/Laravel 13 on SQLite, plus `tests/Feature/DecimalFilterTest.php` on PostgreSQL 16 and MySQL 8.
-- CHANGELOG.md (Keep a Changelog) entry for every change; SemVer, tags without prefix (`2.1.0`). Breaking change → major.
+- `composer analyse` (PHPStan level 5, `phpstan-baseline.neon`; fix new findings instead of baselining), `vendor/bin/esol-lint readme README.md`, `composer validate --strict`, `composer audit`.
+- CI (`.github/workflows/ci.yml`): PHP 8.3/8.4 × Laravel 12/13 on SQLite (PHPStan, README lint and `openapi:check` in the 8.4/13 cell), plus `tests/Feature/DecimalFilterTest.php` on PostgreSQL 16 and MySQL 8.
+- CHANGELOG.md (Keep a Changelog) entry for every change; SemVer, tags without prefix (`3.0.0`). Breaking change → major + UPGRADE.md section.

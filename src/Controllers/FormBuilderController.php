@@ -1,6 +1,7 @@
 <?php
 namespace ESolution\DataSources\Controllers;
 
+use ESolution\DataSources\Http\Responds;
 use Dedoc\Scramble\Attributes\BodyParameter;
 use ESolution\DataSources\Support\SafeError;
 use ESolution\DataSources\Support\PerPage;
@@ -59,7 +60,7 @@ class FormBuilderController extends Controller
         if ($page > 0 || $perPage > 0) {
             $paginator = $query->paginate(PerPage::resolve($perPage));
 
-            return response()->json([
+            return Responds::json([
                 'status' => 200,
                 'message' => 'Data retrieved successfully',
                 'data' => FormBuilderResource::summaries($paginator->getCollection()),
@@ -72,7 +73,7 @@ class FormBuilderController extends Controller
             ]);
         }
 
-        return response()->json([
+        return Responds::json([
             'status' => 200,
             'message' => 'Data retrieved successfully',
             'data' => FormBuilderResource::summaries($query->get()),
@@ -101,7 +102,7 @@ class FormBuilderController extends Controller
             $this->cacheFormBuilderDetail($formBuilder);
         }
 
-        return response()->json([
+        return Responds::json([
             'status' => 201,
             'message' => 'Form created successfully',
             'data' => $formBuilder instanceof FormBuilder ? FormBuilderResource::detail($formBuilder) : [],
@@ -116,13 +117,13 @@ class FormBuilderController extends Controller
         $formBuilder = FormBuilder::query()->find($id);
 
         if ($formBuilder === null) {
-            return response()->json([
+            return Responds::json([
                 'status' => 404,
                 'message' => 'Form builder not found',
             ], 404);
         }
 
-        return response()->json([
+        return Responds::json([
             'status' => 200,
             'data' => FormBuilderResource::detail($formBuilder),
         ]);
@@ -140,7 +141,7 @@ class FormBuilderController extends Controller
             $formBuilder = FormBuilder::query()->where('code', $code)->first();
 
             if ($formBuilder === null) {
-                return response()->json([
+                return Responds::json([
                     'status' => 404,
                     'message' => 'Form builder not found',
                 ], 404);
@@ -150,7 +151,7 @@ class FormBuilderController extends Controller
             Cache::forever($cacheKey, $payload);
         }
 
-        return response()->json([
+        return Responds::json([
             'status' => 200,
             'data' => $payload,
         ]);
@@ -169,7 +170,7 @@ class FormBuilderController extends Controller
         $formBuilder = FormBuilder::query()->find($id);
 
         if ($formBuilder === null) {
-            return response()->json([
+            return Responds::json([
                 'status' => 404,
                 'message' => 'Form builder not found',
             ], 404);
@@ -194,7 +195,7 @@ class FormBuilderController extends Controller
             $this->cacheFormBuilderDetail($formBuilder);
         }
 
-        return response()->json([
+        return Responds::json([
             'status' => 200,
             'message' => 'Form updated successfully',
             'data' => $formBuilder instanceof FormBuilder ? FormBuilderResource::detail($formBuilder) : [],
@@ -209,7 +210,7 @@ class FormBuilderController extends Controller
         $formBuilder = FormBuilder::query()->find($id);
 
         if ($formBuilder === null) {
-            return response()->json([
+            return Responds::json([
                 'status' => 404,
                 'message' => 'Form builder not found',
             ], 404);
@@ -218,7 +219,7 @@ class FormBuilderController extends Controller
         $this->forgetFormBuilderCache($formBuilder->code);
         $formBuilder->delete();
 
-        return response()->json([
+        return Responds::json([
             'status' => 200,
             'message' => 'Form deleted successfully',
             'data' => [],
@@ -234,7 +235,7 @@ class FormBuilderController extends Controller
         $formBuilder = FormBuilder::query()->find($id);
 
         if ($formBuilder === null) {
-            return response()->json([
+            return Responds::json([
                 'status' => 404,
                 'message' => 'Form builder not found',
             ], 404);
@@ -258,7 +259,7 @@ class FormBuilderController extends Controller
             $this->cacheFormBuilderDetail($freshFormBuilder);
         }
 
-        return response()->json([
+        return Responds::json([
             'status' => 200,
             'message' => 'Status updated successfully',
             'data' => $freshFormBuilder instanceof FormBuilder ? FormBuilderResource::detail($freshFormBuilder) : [],
@@ -274,7 +275,7 @@ class FormBuilderController extends Controller
         $selectedCodes = $this->normalizeSelectedCodes($request->input('codes', []));
 
         if ($selectedIds === [] && $selectedCodes === []) {
-            return response()->json([
+            return Responds::json([
                 'status' => 422,
                 'message' => 'The ids or codes field is required.',
                 'errors' => [
@@ -326,7 +327,7 @@ class FormBuilderController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return response()->json([
+            return Responds::json([
                 'status' => 422,
                 'message' => $validator->errors()->first(),
                 'errors' => $validator->errors()->toArray(),
@@ -336,7 +337,7 @@ class FormBuilderController extends Controller
         $file = $request->file('file');
 
         if (! $file instanceof UploadedFile) {
-            return response()->json([
+            return Responds::json([
                 'status' => 422,
                 'message' => 'The file field is required.',
                 'errors' => [
@@ -346,7 +347,7 @@ class FormBuilderController extends Controller
         }
 
         if (strtolower((string) $file->getClientOriginalExtension()) !== 'json') {
-            return response()->json([
+            return Responds::json([
                 'status' => 422,
                 'message' => 'The file must be a JSON file.',
                 'errors' => [
@@ -358,7 +359,7 @@ class FormBuilderController extends Controller
         $contents = @file_get_contents($file->getRealPath());
 
         if ($contents === false || trim($contents) === '') {
-            return response()->json([
+            return Responds::json([
                 'status' => 422,
                 'message' => 'The uploaded file is empty.',
                 'errors' => [
@@ -370,7 +371,7 @@ class FormBuilderController extends Controller
         try {
             $decoded = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
-            return response()->json([
+            return Responds::json([
                 'status' => 422,
                 'message' => 'The uploaded file must contain valid JSON.',
                 'errors' => [
@@ -382,7 +383,7 @@ class FormBuilderController extends Controller
         $normalizedPayload = $this->normalizeImportPayload($decoded);
 
         if ($normalizedPayload === null) {
-            return response()->json([
+            return Responds::json([
                 'status' => 422,
                 'message' => 'Invalid export structure.',
                 'errors' => [
@@ -460,14 +461,14 @@ class FormBuilderController extends Controller
                 }
             });
         } catch (\Throwable $exception) {
-            return response()->json([
+            return Responds::json([
                 'status' => 500,
                 'message' => 'Failed to import form builders.',
                 'error' => SafeError::message($exception),
             ], 500);
         }
 
-        return response()->json([
+        return Responds::json([
             'status' => 200,
             'message' => 'Import completed.',
             'mode' => $mode,
@@ -481,7 +482,7 @@ class FormBuilderController extends Controller
      */
     public function docs(): JsonResponse
     {
-        return response()->json([
+        return Responds::json([
             'status' => 200,
             'data' => $this->buildDocsPayload(),
         ]);
@@ -508,7 +509,7 @@ class FormBuilderController extends Controller
         $validator = Validator::make($request->all(), $rules, $messages);
 
         if ($validator->fails()) {
-            return response()->json([
+            return Responds::json([
                 'status' => 422,
                 'message' => $validator->errors()->first(),
                 'errors' => $validator->errors()->toArray(),
@@ -744,7 +745,7 @@ class FormBuilderController extends Controller
         $json = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
         if ($json === false) {
-            return response()->json([
+            return Responds::json([
                 'status' => 500,
                 'message' => 'Failed to generate export file.',
             ], 500);

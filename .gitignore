@@ -30,3 +30,5 @@ Homestead.json
 auth.json
 composer.lock
 .phpunit.cache/
+
+.phpstan.cache/

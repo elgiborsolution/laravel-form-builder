@@ -1,6 +1,7 @@
 <?php
 namespace ESolution\DataSources\Controllers;
 
+use ESolution\DataSources\Http\Responds;
 use ESolution\DataSources\Models\DataPicker;
 use ESolution\DataSources\Support\Concerns\AppliesSearchFilter;
 use ESolution\DataSources\Support\Concerns\NormalizesJsonPayload;
@@ -65,7 +66,7 @@ class DataPickerController extends Controller
 
     $dataPicker = $this->filterSearchRows($dataPicker, $request, ['code', 'name', 'description'], 'data_pickers');
 
-        return response()->json(['data' => $dataPicker], 200);
+        return Responds::json(['data' => $dataPicker], 200);
   }
 
 
@@ -91,7 +92,7 @@ class DataPickerController extends Controller
           $validator = Validator::make($value, $validateFilter);
 
           if ($validator->fails()) {
-              return response()->json(['error'=>$validator->errors(), 'message'=>'Invalid payload filters at row '.strval(intval($key)+1)], 401);
+              return Responds::json(['error'=>$validator->errors(), 'message'=>'Invalid payload filters at row '.strval(intval($key)+1)], 401);
           }
       }
 
@@ -103,7 +104,7 @@ class DataPickerController extends Controller
           $validator = Validator::make($value, $validateColumn);
 
           if ($validator->fails()) {
-              return response()->json(['error'=>$validator->errors(), 'message'=>'Invalid payload columns at row '.strval(intval($key)+1)], 401);
+              return Responds::json(['error'=>$validator->errors(), 'message'=>'Invalid payload columns at row '.strval(intval($key)+1)], 401);
           }
       }
 
@@ -119,7 +120,7 @@ class DataPickerController extends Controller
           $validator = Validator::make($request->params, $validateParams);
 
           if ($validator->fails()) {
-              return response()->json(['error'=>$validator->errors(), 'message'=>'Invalid payload params'], 401);
+              return Responds::json(['error'=>$validator->errors(), 'message'=>'Invalid payload params'], 401);
           }
       // }
 
@@ -179,7 +180,7 @@ class DataPickerController extends Controller
     ]);
 
 
-    return response()->json(["status" => 200, 'message' => 'data picker created', 'data'=>$dataPicker], 201);
+    return Responds::json(["status" => 200, 'message' => 'data picker created', 'data'=>$dataPicker], 201);
   }
 
   /**
@@ -195,7 +196,7 @@ class DataPickerController extends Controller
     $headers = $request->header('x-tenant');
     $dataPicker = DataPicker::where('code', $id)->first();
     if (empty($dataPicker)) {
-      return response()->json(['error' => 'Data picker not found'], 400);
+      return Responds::notFound(['error' => 'Data picker not found']);
     }
     $queryParams = [];
 
@@ -208,7 +209,7 @@ class DataPickerController extends Controller
     $dataPicker->columns = $this->normalizeJsonPayload($dataPicker->columns ?? null, 'data_pickers.show.columns');
     $dataPicker->params = $this->normalizeJsonPayload($dataPicker->params ?? null, 'data_pickers.show.params');
 
-    return response()->json(["status" => 200, 'data'=>$dataPicker], 200);
+    return Responds::json(["status" => 200, 'data'=>$dataPicker], 200);
   }
 
 
@@ -223,7 +224,7 @@ class DataPickerController extends Controller
   {
     $dataPicker = DataPicker::where('code', $id)->first();
     if (empty($dataPicker)) {
-      return response()->json(['error' => 'Data picker not found'], 400);
+      return Responds::notFound(['error' => 'Data picker not found']);
     }
 
     $validated = $request->validate([
@@ -266,7 +267,7 @@ class DataPickerController extends Controller
     }
 
     
-    return response()->json(["status" => 200, 'message' => 'data picker updated', 'data'=>$dataPicker], 201);
+    return Responds::json(["status" => 200, 'message' => 'data picker updated', 'data'=>$dataPicker], 201);
   }
 
 
@@ -281,7 +282,7 @@ class DataPickerController extends Controller
   {
     $dataPicker = DataPicker::where('code', $id)->first();
     if (empty($dataPicker)) {
-      return response()->json(['error' => 'Data picker not found'], 400);
+      return Responds::notFound(['error' => 'Data picker not found']);
     }
   
 
@@ -289,7 +290,7 @@ class DataPickerController extends Controller
     $headers = $request->header('x-tenant');
     if(!empty($headers)){
         $dataPickerInTenant = DatabaseConnection::table('data_pickers')->where('code', $id)->first();
-        if(empty($dataPickerInTenant)) return response()->json(['error' => 'You not allowed to delete data central'], 400);
+        if(empty($dataPickerInTenant)) return Responds::json(['error' => 'You not allowed to delete data central'], 400);
 
         DatabaseConnection::table('data_pickers')->where('code', $id)->delete();
     
@@ -299,7 +300,7 @@ class DataPickerController extends Controller
         DataPicker::destroy($id);
     }
 
-    return response()->json(['message' => 'Data picker deleted']);
+    return Responds::json(['message' => 'Data picker deleted']);
   }
 
 }

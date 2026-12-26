@@ -1,0 +1,1489 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiConfig\:\:\$endpoint\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiConfig\:\:\$method\.$#'
+			identifier: property.notFound
+			count: 5
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiConfig\:\:\$parentTable\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiConfig\:\:\$route_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\UploadConfig\:\:\$max_file_size\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\UploadConfig\:\:\$multiple\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\UploadConfig\:\:\$upload_path\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\ConnectionInterface\:\:getTablePrefix\(\)\.$#'
+			identifier: method.notFound
+			count: 6
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Call to function is_array\(\) with string will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Call to function is_string\(\) with class\-string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Call to function method_exists\(\) with Illuminate\\Routing\\Router and ''resolveMiddleware'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Call to function method_exists\(\) with Illuminate\\Validation\\Factory and ''getPresenceVerifier'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Offset ''type'' on non\-empty\-array\<mixed, mixed\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 3
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Offset 0 on non\-empty\-list\<string\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Offset 2 on array\{''form\-builder'', non\-empty\-string, non\-empty\-string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 2
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>key_update_delete" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>operation" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>primary_key" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>use_soft_delete" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: src/Controllers/ApiController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiConfig\:\:\$description\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiConfig\:\:\$enabled\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiConfig\:\:\$endpoint\.$#'
+			identifier: property.notFound
+			count: 4
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiConfig\:\:\$method\.$#'
+			identifier: property.notFound
+			count: 5
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiConfig\:\:\$middlewares\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiConfig\:\:\$params\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiConfig\:\:\$parentTable\.$#'
+			identifier: property.notFound
+			count: 3
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiConfig\:\:\$route_name\.$#'
+			identifier: property.notFound
+			count: 5
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiTable\:\:\$child_update_key\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiTable\:\:\$foreign_key\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiTable\:\:\$missing_child_strategy\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiTable\:\:\$parent_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiTable\:\:\$primary_key\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiTable\:\:\$table_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiTable\:\:\$use_soft_delete\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$action_type\.$#'
+			identifier: property.notFound
+			count: 4
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$listener_class\.$#'
+			identifier: property.notFound
+			count: 8
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$permission_string\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$use_soft_delete\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\<string, mixed\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Function tenant not found\.$#'
+			identifier: function.notFound
+			count: 4
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Method ESolution\\DataSources\\Controllers\\DataAPIBuilderController\:\:export\(\) should return Symfony\\Component\\HttpFoundation\\StreamedResponse but returns Illuminate\\Http\\JsonResponse\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Method ESolution\\DataSources\\Controllers\\DataAPIBuilderController\:\:getListenerName\(\) invoked with 2 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 2
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Offset ''parent_table'' on non\-empty\-array on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 3
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array, Closure\(ESolution\\DataSources\\Models\\ApiTable\)\: array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Parameter \#2 \$existingChild of method ESolution\\DataSources\\Controllers\\DataAPIBuilderController\:\:resolveChildForeignKey\(\) expects ESolution\\DataSources\\Models\\ApiTable\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Parameter \#2 \$existingChild of method ESolution\\DataSources\\Controllers\\DataAPIBuilderController\:\:resolveChildPrimaryKey\(\) expects ESolution\\DataSources\\Models\\ApiTable\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Parameter \#2 \$existingChild of method ESolution\\DataSources\\Controllers\\DataAPIBuilderController\:\:resolveChildUpdateKey\(\) expects ESolution\\DataSources\\Models\\ApiTable\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Parameter \#2 \$existingChild of method ESolution\\DataSources\\Controllers\\DataAPIBuilderController\:\:resolveMissingChildStrategy\(\) expects ESolution\\DataSources\\Models\\ApiTable\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Relation ''parentTable'' is not found in ESolution\\DataSources\\Models\\ApiConfig model\.$#'
+			identifier: larastan.relationExistence
+			count: 8
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Ternary operator condition is always true\.$#'
+			identifier: ternary.alwaysTrue
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>child_update_key" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>foreign_key" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>missing_child_strategy" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>primary_key" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>route_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>use_soft_delete" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^Variable \$connection might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: src/Controllers/DataAPIBuilderController.php
+
+		-
+			message: '#^PHPDoc tag @return has invalid value \(\\Illuminate\\Http\\JsonResponse \|\| NUll\)\: Unexpected token "\|", expected type at offset 161 on line 6$#'
+			identifier: phpDoc.parseError
+			count: 1
+			path: src/Controllers/DataPickerController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataSource\:\:\$afterExecuteHook\.$#'
+			identifier: property.notFound
+			count: 4
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataSource\:\:\$beforeExecuteHook\.$#'
+			identifier: property.notFound
+			count: 4
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataSource\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 4
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Collection\<int, ESolution\\DataSources\\Models\\DataSource\>\:\:\$afterExecuteHook\.$#'
+			identifier: property.notFound
+			count: 3
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Collection\<int, ESolution\\DataSources\\Models\\DataSource\>\:\:\$beforeExecuteHook\.$#'
+			identifier: property.notFound
+			count: 3
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Collection\<int, ESolution\\DataSources\\Models\\DataSource\>\:\:parameters\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\<string, mixed\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Call to function method_exists\(\) with Illuminate\\Routing\\Router and ''resolveMiddleware'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Left side of && is always true\.$#'
+			identifier: booleanAnd.leftAlwaysTrue
+			count: 1
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Method ESolution\\DataSources\\Controllers\\DataSourceController\:\:export\(\) should return Symfony\\Component\\HttpFoundation\\StreamedResponse but returns Illuminate\\Http\\JsonResponse\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Method ESolution\\DataSources\\Controllers\\DataSourceController\:\:syncCustomParametersInput\(\) should return array\<int, array\<string, mixed\>\> but returns array\<string, array\<string, mixed\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Offset ''columns'' on non\-empty\-array\<mixed\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Offset ''custom_parameters'' on non\-empty\-array on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Offset ''custom_parameters'' on non\-empty\-array\<''filter_parameters''\|''response_type''\|int, mixed\> on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Offset ''custom_parameters'' on non\-empty\-array\<mixed\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Offset ''param_name'' on array\{param_name\: string, param_default_value\: mixed, param_type\: string, operator\: mixed, is_required\: int\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Offset ''parameters'' on array\<int, mixed\> on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Offset ''response_type'' on non\-empty\-array\<''filter_parameters''\|int, mixed\> on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Offset ''use_soft_delete'' on non\-empty\-array\<''custom_parameters''\|''filter_parameters''\|''response_type''\|int, mixed\> on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Offset 0 on non\-empty\-list\<string\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{name\: non\-empty\-string, type\: ''boolean''\|''date''\|''float''\|''integer''\|''string'', required\: int, default\: mixed, description\: string, unused\: bool\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Relation ''hooks'' is not found in ESolution\\DataSources\\Models\\DataSource model\.$#'
+			identifier: larastan.relationExistence
+			count: 4
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Variable \$connection might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Variable \$dataSource in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 3
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Variable \$rows on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: src/Controllers/DataSourceController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataSource\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: src/Controllers/DataTableBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataTableBuilder\:\:\$actions\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataTableBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataTableBuilder\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataTableBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataTableBuilder\:\:\$columns\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataTableBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataTableBuilder\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataTableBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataTableBuilder\:\:\$default_tab\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataTableBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataTableBuilder\:\:\$filters\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataTableBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataTableBuilder\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataTableBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataTableBuilder\:\:\$params\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataTableBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataTableBuilder\:\:\$tabs\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/DataTableBuilderController.php
+
+		-
+			message: '#^PHPDoc tag @return has invalid value \(\\Illuminate\\Http\\JsonResponse \|\| NUll\)\: Unexpected token "\|", expected type at offset 168 on line 6$#'
+			identifier: phpDoc.parseError
+			count: 1
+			path: src/Controllers/DataTableBuilderController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\LazyCollection\<int,ESolution\\DataSources\\Models\\DataTableBuilder\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: src/Controllers/DataTableBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\FormBuilder\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 6
+			path: src/Controllers/FormBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\FormBuilder\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/FormBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\FormBuilder\:\:\$description\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/FormBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\FormBuilder\:\:\$enabled\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/FormBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\FormBuilder\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/FormBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\FormBuilder\:\:\$updated_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/FormBuilderController.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\<string, mixed\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Controllers/FormBuilderController.php
+
+		-
+			message: '#^Instanceof between ESolution\\DataSources\\Models\\FormBuilder and ESolution\\DataSources\\Models\\FormBuilder will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: src/Controllers/FormBuilderController.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between non\-empty\-string and '''' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: src/Controllers/FormBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportConfig\:\:\$childTables\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportConfig\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportConfig\:\:\$endpoint\.$#'
+			identifier: property.notFound
+			count: 5
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportConfig\:\:\$import_mode\.$#'
+			identifier: property.notFound
+			count: 4
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportConfig\:\:\$masterParents\.$#'
+			identifier: property.notFound
+			count: 6
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportConfig\:\:\$parentTable\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportConfig\:\:\$template_disk\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportConfig\:\:\$template_original_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportConfig\:\:\$template_path\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportStagingBatch\:\:\$dataset\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportStagingBatch\:\:\$failed_count\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportStagingBatch\:\:\$import_uuid\.$#'
+			identifier: property.notFound
+			count: 3
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportStagingBatch\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 4
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportStagingBatch\:\:\$success_count\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportStagingBatch\:\:\$total\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportTable\:\:\$children\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportTable\:\:\$master_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportTable\:\:\$parent_match_column\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportTable\:\:\$table_name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportTable\:\:\$worksheet\.$#'
+			identifier: property.notFound
+			count: 4
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\<string, mixed\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Offset ''data_params'' on array\{table_name\: string, import_mode\: string, data_params\: array\<mixed\>, foreign_key\: string\|null, key_columns\: array\<int, string\>, error_key\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Offset ''import_mode'' on array\{table_name\: string, import_mode\: string, data_params\: array\<mixed\>, foreign_key\: string\|null, key_columns\: array\<int, string\>, error_key\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Offset ''table_name'' on array\{table_name\: string, import_mode\: string, data_params\: array\<mixed\>, foreign_key\: string\|null, key_columns\: array\<int, string\>, error_key\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Relation ''childTables'' is not found in ESolution\\DataSources\\Models\\ImportConfig model\.$#'
+			identifier: larastan.relationExistence
+			count: 5
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Relation ''masterParents'' is not found in ESolution\\DataSources\\Models\\ImportConfig model\.$#'
+			identifier: larastan.relationExistence
+			count: 7
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Relation ''parentTable'' is not found in ESolution\\DataSources\\Models\\ImportConfig model\.$#'
+			identifier: larastan.relationExistence
+			count: 5
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>code" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>import_mode" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>table_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: src/Controllers/ImportBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\UploadConfig\:\:\$allowed_extensions\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/UploadBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\UploadConfig\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/UploadBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\UploadConfig\:\:\$description\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/UploadBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\UploadConfig\:\:\$enabled\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/UploadBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\UploadConfig\:\:\$endpoint\.$#'
+			identifier: property.notFound
+			count: 6
+			path: src/Controllers/UploadBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\UploadConfig\:\:\$max_file_size\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/UploadBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\UploadConfig\:\:\$middlewares\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/UploadBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\UploadConfig\:\:\$multiple\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/UploadBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\UploadConfig\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/UploadBuilderController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\UploadConfig\:\:\$upload_path\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Controllers/UploadBuilderController.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<\(int\|string\)\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: src/Controllers/UploadBuilderController.php
+
+		-
+			message: '#^Parameter \#1 \$array of function array_values contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: src/Database/Drivers/PostgresDatabaseDriver.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$listener_class\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Models/ApiConfig.php
+
+		-
+			message: '#^Class Illuminate\\Database\\Eloquent\\Relations\\HasOne referenced with incorrect case\: Illuminate\\Database\\Eloquent\\Relations\\hasOne\.$#'
+			identifier: class.nameCase
+			count: 1
+			path: src/Models/ApiConfig.php
+
+		-
+			message: '#^PHPDoc type array of property ESolution\\DataSources\\Models\\ApiConfig\:\:\$casts is not covariant with PHPDoc type array\<string, string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$casts\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: src/Models/ApiConfig.php
+
+		-
+			message: '#^PHPDoc type array of property ESolution\\DataSources\\Models\\ApiConfig\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: src/Models/ApiConfig.php
+
+		-
+			message: '#^PHPDoc type array of property ESolution\\DataSources\\Models\\ApiHook\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: src/Models/ApiHook.php
+
+		-
+			message: '#^PHPDoc type array of property ESolution\\DataSources\\Models\\ApiListener\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: src/Models/ApiListener.php
+
+		-
+			message: '#^PHPDoc type array of property ESolution\\DataSources\\Models\\ApiPermission\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: src/Models/ApiPermission.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiTable\:\:\$parent_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Models/ApiTable.php
+
+		-
+			message: '#^PHPDoc type array of property ESolution\\DataSources\\Models\\ApiTable\:\:\$casts is not covariant with PHPDoc type array\<string, string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$casts\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: src/Models/ApiTable.php
+
+		-
+			message: '#^PHPDoc type array of property ESolution\\DataSources\\Models\\ApiTable\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: src/Models/ApiTable.php
+
+		-
+			message: '#^PHPDoc type array of property ESolution\\DataSources\\Models\\DataPicker\:\:\$casts is not covariant with PHPDoc type array\<string, string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$casts\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: src/Models/DataPicker.php
+
+		-
+			message: '#^PHPDoc type array of property ESolution\\DataSources\\Models\\DataPicker\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: src/Models/DataPicker.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataSource\:\:\$afterExecuteHook\.$#'
+			identifier: property.notFound
+			count: 3
+			path: src/Models/DataSource.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataSource\:\:\$beforeExecuteHook\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Models/DataSource.php
+
+		-
+			message: '#^PHPDoc type array of property ESolution\\DataSources\\Models\\DataSource\:\:\$casts is not covariant with PHPDoc type array\<string, string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$casts\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: src/Models/DataSource.php
+
+		-
+			message: '#^PHPDoc type array of property ESolution\\DataSources\\Models\\DataSource\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: src/Models/DataSource.php
+
+		-
+			message: '#^PHPDoc type array of property ESolution\\DataSources\\Models\\DataSourceParameter\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: src/Models/DataSourceParameter.php
+
+		-
+			message: '#^PHPDoc type array of property ESolution\\DataSources\\Models\\DataTableBuilder\:\:\$casts is not covariant with PHPDoc type array\<string, string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$casts\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: src/Models/DataTableBuilder.php
+
+		-
+			message: '#^PHPDoc type array of property ESolution\\DataSources\\Models\\DataTableBuilder\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: src/Models/DataTableBuilder.php
+
+		-
+			message: '#^PHPDoc type array\<int, string\> of property ESolution\\DataSources\\Models\\FormBuilder\:\:\$fillable is not covariant with PHPDoc type list\<string\> of overridden property Illuminate\\Database\\Eloquent\\Model\:\:\$fillable\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: src/Models/FormBuilder.php
+
+		-
+			message: '#^Class App\\Events\\AfterRunnerApiBuiderEvent not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/Providers/DataSourcesServiceProvider.php
+
+		-
+			message: '#^Instanceof between ESolution\\DataSources\\Models\\FormBuilder and ESolution\\DataSources\\Models\\FormBuilder will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: src/Resources/FormBuilderResource.php
+
+		-
+			message: '#^Method ESolution\\DataSources\\Resources\\FormBuilderResource\:\:normalizeSchemaValue\(\) should return array\|object but returns string\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Resources/FormBuilderResource.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\<string, mixed\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Runtime/DefaultRuntimeVariableRegistry.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Illuminate\\Http\\Request\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: src/Runtime/DefaultRuntimeVariableRegistry.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiConfig\:\:\$route_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/AfterHitApiDispatcher.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$listener_class\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/AfterHitApiDispatcher.php
+
+		-
+			message: '#^Class App\\Events\\AfterRunnerApiBuiderEvent not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/Services/AfterHitApiDispatcher.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>listener_class" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: src/Services/AfterHitApiDispatcher.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\ConnectionInterface\:\:getPdo\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Services/CustomQueryService.php
+
+		-
+			message: '#^Call to function is_string\(\) with non\-falsy\-string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Services/CustomQueryService.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Services/CustomQueryService.php
+
+		-
+			message: '#^Method ESolution\\DataSources\\Services\\CustomQueryService\:\:inspect\(\) should return array\{columns\: array\<int, string\>, custom_parameters\: array\<int, array\<string, mixed\>\>\} but returns array\{columns\: array\<int, string\>, custom_parameters\: array\<string, array\<string, mixed\>\>\}\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Services/CustomQueryService.php
+
+		-
+			message: '#^Method ESolution\\DataSources\\Services\\CustomQueryService\:\:syncCustomParameters\(\) should return array\<string, array\<string, mixed\>\> but returns list\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Services/CustomQueryService.php
+
+		-
+			message: '#^Offset ''name'' on array\{name\: string, table\?\: string, native_type\?\: string, len\: int, flags\: array\<int, string\>, precision\: int\<0, max\>, pdo_type\: 0\|1\|2\|3\|4\|5\|6\|536870912\|1073741824\|2147483648\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Services/CustomQueryService.php
+
+		-
+			message: '#^Offset 1 on array\{list\<string\>, list\<non\-falsy\-string\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Services/CustomQueryService.php
+
+		-
+			message: '#^Offset 1 on array\{non\-falsy\-string, string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Services/CustomQueryService.php
+
+		-
+			message: '#^Parameter \#2 \$customParameters of method ESolution\\DataSources\\Services\\CustomQueryService\:\:replaceCustomPlaceholders\(\) expects array\<int, mixed\>, array\<string, array\<string, mixed\>\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Services/CustomQueryService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiConfig\:\:\$parentTable\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataSource\:\:\$columns\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataSource\:\:\$custom_query\.$#'
+			identifier: property.notFound
+			count: 4
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataSource\:\:\$table_name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataSource\:\:\$use_custom_query\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\DataSource\:\:\$use_soft_delete\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$is_required\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$param_default_value\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$param_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$param_type\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\ConnectionInterface\:\:getQueryGrammar\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\<string, mixed\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 3
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Call to function is_string\(\) with non\-falsy\-string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 2
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 2
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Call to function method_exists\(\) with Illuminate\\Database\\Query\\Expression and ''getValue'' will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Cannot cast Illuminate\\Database\\Query\\Expression to string\.$#'
+			identifier: cast.string
+			count: 2
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Method Illuminate\\Database\\Query\\Expression\<float\|int\|string\>\:\:getValue\(\) invoked with 0 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Offset 1 on array\{list\<string\>, list\<non\-falsy\-string\>\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Offset 1 on array\{non\-falsy\-string, '''', '''', non\-falsy\-string\}\|array\{non\-falsy\-string, '''', non\-empty\-string\}\|array\{non\-falsy\-string, non\-empty\-string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Offset 1 on array\{non\-falsy\-string, string\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Parameter \#1 \$customParameters of method ESolution\\DataSources\\Services\\DataQueryService\:\:syncCustomParameters\(\) expects array\<int, array\<string, mixed\>\>, array\<string, array\<string, mixed\>\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Relation ''hooks'' is not found in ESolution\\DataSources\\Models\\DataSource model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between int\<1, max\> and 0 will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>data_params" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>table_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>use_soft_delete" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: src/Services/DataQueryService.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportConfig\:\:\$childTables\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportConfig\:\:\$import_mode\.$#'
+			identifier: property.notFound
+			count: 6
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportConfig\:\:\$masterParents\.$#'
+			identifier: property.notFound
+			count: 4
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportConfig\:\:\$parentTable\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportTable\:\:\$children\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportTable\:\:\$foreign_key\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportTable\:\:\$import_mode\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportTable\:\:\$primary_key\.$#'
+			identifier: property.notFound
+			count: 4
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportTable\:\:\$table_name\.$#'
+			identifier: property.notFound
+			count: 6
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ImportTable\:\:\$use_soft_delete\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\ConnectionInterface\:\:getTablePrefix\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^If condition is always false\.$#'
+			identifier: if.alwaysFalse
+			count: 1
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^Negated boolean expression is always true\.$#'
+			identifier: booleanNot.alwaysTrue
+			count: 1
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^Relation ''masterParents'' is not found in ESolution\\DataSources\\Models\\ImportConfig model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between int and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between mixed~\(''''\|null\) and '''' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between non\-empty\-string and '''' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 4
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>primary_key" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: src/Services/Import/ImportRecordProcessor.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Support/Concerns/NormalizesJsonPayload.php
+
+		-
+			message: '#^Function tenancy not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: src/Support/DataSourceConnectionScope.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\ConnectionInterface\:\:getDriverName\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Support/DatabaseConnection.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Support/DatabaseConnection.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\ConnectionInterface\:\:getDriverName\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Support/DatabaseDriverResolver.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\DataSources\\Models\\ApiConfig\:\:\$endpoint\.$#'
+			identifier: property.notFound
+			count: 3
+			path: src/Support/DynamicApiConfigResolver.php
+
+		-
+			message: '#^Relation ''parentTable'' is not found in ESolution\\DataSources\\Models\\ApiConfig model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: src/Support/DynamicApiConfigResolver.php
+
+		-
+			message: '#^Relation ''childTables'' is not found in ESolution\\DataSources\\Models\\ImportConfig model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: src/Support/ImportConfigResolver.php
+
+		-
+			message: '#^Relation ''masterParents'' is not found in ESolution\\DataSources\\Models\\ImportConfig model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: src/Support/ImportConfigResolver.php
+
+		-
+			message: '#^Relation ''parentTable'' is not found in ESolution\\DataSources\\Models\\ImportConfig model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: src/Support/ImportConfigResolver.php

@@ -3,6 +3,31 @@
 All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
 
+## [3.0.0] - 2026-12-26
+
+### Breaking
+See [UPGRADE.md](UPGRADE.md#from-2x-to-30).
+- Requires `elgibor-solution/laravel-support` ^1.1 and PHP ^8.3 (Laravel 12/13 unchanged).
+- Routes config: `routes.management.middleware` → `routes.middleware`; new `routes.enabled`. Every group
+  (management, tenant, dynamic) is a sibling laravel-support `PackageRoutes::api()` group. Default URLs,
+  route names and middleware are unchanged.
+- Tenant selection is authorized by laravel-support's `TenantResolver` (Gate `elgibor.tenant-access`
+  receiving the tenant key, else `ELGIBOR_TENANT_USER_ATTRIBUTE`). Removed: config `tenancy`
+  (`user_tenant_attribute`), the `datasources.select-tenant` gate and the Tenant-policy `view` fallback.
+- Customized removed keys throw `LegacyConfigException` (maintenance commands and `datasources:install` only warn).
+- Config is no longer merged under the aliases `laravel-form-builder` and `data-sources`.
+- `datasources:install` always publishes the config; `--publish-config` removed, `--force` added.
+
+### Added
+- Optional response envelope (`ELGIBOR_RESPONSE_ENVELOPE=true`): every JSON response of the management and
+  generated runtime APIs becomes `{status, message, data, errors}` (+ `meta` on pages), errors render as
+  the envelope, legacy "not found" 400s become 404, unknown URLs under the runtime prefix get an envelope
+  404. Off (default) answers byte-identically to 2.2.1 (golden tests).
+- Requests without a user may select the tenant set by the app in the request attribute `elgibor.trusted_tenant`.
+- `datasources:install` prints the permissions and next steps.
+- PHPStan level 5 with baseline (`composer analyse`), README headings lint, CI on PHP 8.3/8.4 × Laravel 12/13,
+  Dependabot, CODEOWNERS, UPGRADE.md.
+
 ## [2.2.1] - 2026-12-26
 
 ### Changed
