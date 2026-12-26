@@ -2,6 +2,7 @@
 
 namespace ESolution\DataSources\Controllers;
 
+use ESolution\DataSources\Http\Responds;
 use ESolution\DataSources\Contracts\RuntimeVariableRegistryInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller;
@@ -27,7 +28,7 @@ class RuntimeVariableController extends Controller
             return strcmp($left->key, $right->key);
         });
 
-        return response()->json([
+        return Responds::json([
             'data' => array_map(static function ($definition): array {
                 return [
                     'key' => $definition->key,

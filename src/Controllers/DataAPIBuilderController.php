@@ -1,6 +1,7 @@
 <?php
 namespace ESolution\DataSources\Controllers;
 
+use ESolution\DataSources\Http\Responds;
 use ESolution\DataSources\Support\SafeError;
 use ESolution\DataSources\Models\ApiConfig;
 use ESolution\DataSources\Exceptions\InvalidRuntimeVariableException;
@@ -56,7 +57,7 @@ class DataAPIBuilderController extends Controller
                 return $this->loadApiConfigs($request);
             });
 
-          return response()->json(['data' => $dataApiBuilder], 200);
+          return Responds::json(['data' => $dataApiBuilder], 200);
       }
 
     /**
@@ -86,7 +87,7 @@ class DataAPIBuilderController extends Controller
         $json = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
         if ($json === false) {
-            return response()->json([
+            return Responds::json([
                 'message' => 'Failed to generate export file.',
             ], 500);
         }
@@ -120,7 +121,7 @@ class DataAPIBuilderController extends Controller
         $rows = $this->normalizeImportRowsFromRequest($request);
 
         if ($rows === null) {
-            return response()->json([
+            return Responds::json([
                 'message' => 'Invalid JSON structure',
             ], 422);
         }
@@ -131,7 +132,7 @@ class DataAPIBuilderController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return response()->json([
+            return Responds::json([
                 'message' => 'Invalid JSON structure',
                 'errors' => $validator->errors(),
             ], 422);
@@ -174,7 +175,7 @@ class DataAPIBuilderController extends Controller
             \Log::error('IMPORT API CONFIGS => ' . (tenant()->id ?? 'tenant not found'));
             \Log::error('IMPORT API CONFIGS => ' . $exception->getTraceAsString());
 
-            return response()->json([
+            return Responds::json([
                 'message' => 'Failed to import API configurations.',
                 'error' => SafeError::message($exception),
             ], 422);
@@ -182,7 +183,7 @@ class DataAPIBuilderController extends Controller
 
         $this->forgetListApiConfigsCache();
 
-        return response()->json([
+        return Responds::json([
             'status' => 200,
             'message' => 'Import completed.',
             'selected' => $summary['selected'],
@@ -201,7 +202,7 @@ class DataAPIBuilderController extends Controller
      */
     public function defaults(): \Illuminate\Http\JsonResponse
     {
-        return response()->json([
+        return Responds::json([
             'data' => [
                 'default_api_middlewares' => $this->getDefaultApiMiddlewares(),
                 'tenancy_enabled' => $this->connectionScope->tenancyEnabled(),
@@ -1175,7 +1176,7 @@ class DataAPIBuilderController extends Controller
         $lookupKeys = $parentTable['lookup_keys'] ?? ($storedMetadata['lookup_keys'] ?? []);
 
         if (! in_array($operation, ['CREATE', 'CREATE_OR_UPDATE'], true)) {
-            return response()->json(['status' => 422, 'error' => 'Invalid parent operation.', 'message' => 'Invalid parent operation.'], 422);
+            return Responds::json(['status' => 422, 'error' => 'Invalid parent operation.', 'message' => 'Invalid parent operation.'], 422);
         }
 
         if ($operation !== 'CREATE_OR_UPDATE') {
@@ -1183,15 +1184,15 @@ class DataAPIBuilderController extends Controller
         }
 
         if (! $bundle && strtoupper($method) !== 'POST') {
-            return response()->json(['status' => 422, 'error' => 'Create or Update is only available for POST APIs.', 'message' => 'Create or Update is only available for POST APIs.'], 422);
+            return Responds::json(['status' => 422, 'error' => 'Create or Update is only available for POST APIs.', 'message' => 'Create or Update is only available for POST APIs.'], 422);
         }
 
         if (! is_array($lookupKeys) || $lookupKeys === []) {
-            return response()->json(['status' => 422, 'error' => 'At least one parent lookup key is required.', 'message' => 'At least one parent lookup key is required.'], 422);
+            return Responds::json(['status' => 422, 'error' => 'At least one parent lookup key is required.', 'message' => 'At least one parent lookup key is required.'], 422);
         }
 
         if (trim((string) ($parentTable['table_name'] ?? '')) === '') {
-            return response()->json(['status' => 422, 'error' => 'A parent table is required for Create or Update.', 'message' => 'A parent table is required for Create or Update.'], 422);
+            return Responds::json(['status' => 422, 'error' => 'A parent table is required for Create or Update.', 'message' => 'A parent table is required for Create or Update.'], 422);
         }
 
         $scalarPaths = [];
@@ -1204,15 +1205,15 @@ class DataAPIBuilderController extends Controller
             $parameter = is_array($lookupKey) ? trim((string) ($lookupKey['parameter'] ?? '')) : '';
 
             if ($column === '' || $parameter === '') {
-                return response()->json(['status' => 422, 'error' => 'Every parent lookup key needs a column and parameter.', 'message' => 'Every parent lookup key needs a column and parameter.'], 422);
+                return Responds::json(['status' => 422, 'error' => 'Every parent lookup key needs a column and parameter.', 'message' => 'Every parent lookup key needs a column and parameter.'], 422);
             }
 
             if (isset($columns[$column]) || isset($parameters[$parameter])) {
-                return response()->json(['status' => 422, 'error' => 'Parent lookup columns and parameters must be unique.', 'message' => 'Parent lookup columns and parameters must be unique.'], 422);
+                return Responds::json(['status' => 422, 'error' => 'Parent lookup columns and parameters must be unique.', 'message' => 'Parent lookup columns and parameters must be unique.'], 422);
             }
 
             if (! in_array($parameter, $scalarPaths, true)) {
-                return response()->json(['status' => 422, 'error' => "Parent lookup parameter '{$parameter}' must reference a declared scalar parameter outside arrays.", 'message' => "Parent lookup parameter '{$parameter}' must reference a declared scalar parameter outside arrays."], 422);
+                return Responds::json(['status' => 422, 'error' => "Parent lookup parameter '{$parameter}' must reference a declared scalar parameter outside arrays.", 'message' => "Parent lookup parameter '{$parameter}' must reference a declared scalar parameter outside arrays."], 422);
             }
 
             $columns[$column] = true;
@@ -1223,7 +1224,7 @@ class DataAPIBuilderController extends Controller
         foreach (array_keys($mappings) as $column) {
             if (isset($columns[trim((string) $column)])) {
                 $message = "Parent lookup column '{$column}' cannot also be selected in Mapping Data.";
-                return response()->json(['status' => 422, 'error' => $message, 'message' => $message], 422);
+                return Responds::json(['status' => 422, 'error' => $message, 'message' => $message], 422);
             }
         }
 
@@ -1594,7 +1595,7 @@ class DataAPIBuilderController extends Controller
           $validator = Validator::make($request->parent_table??[], $validateParentTable);
 
           if ($validator->fails()) {
-                  return response()->json(['error'=>$validator->errors(), 'message'=>'In param parent_table, '.$validator->errors()->first()], 400);
+                  return Responds::json(['error'=>$validator->errors(), 'message'=>'In param parent_table, '.$validator->errors()->first()], 400);
           }
 
           if ($operationError = $this->validateParentOperationConfig(
@@ -1613,7 +1614,7 @@ class DataAPIBuilderController extends Controller
               $validator = Validator::make($value, $validateChildTable);
 
               if ($validator->fails()) {
-                  return response()->json(['error'=>$validator->errors(), 'message'=>'Invalid payload child_tables at row '.strval(intval($key)+1)], 400);
+                  return Responds::json(['error'=>$validator->errors(), 'message'=>'Invalid payload child_tables at row '.strval(intval($key)+1)], 400);
               }
           }
 
@@ -1624,7 +1625,7 @@ class DataAPIBuilderController extends Controller
     protected function validateApiBuilderParamNode(mixed $param, array $pathSegments = []): ?\Illuminate\Http\JsonResponse
     {
         if (! is_array($param)) {
-            return response()->json([
+            return Responds::json([
                 'error' => ['params' => ['Each parameter must be a JSON object.']],
                 'message' => 'Invalid payload params at row ' . $this->formatParamPath($pathSegments),
             ], 400);
@@ -1641,7 +1642,7 @@ class DataAPIBuilderController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return response()->json([
+            return Responds::json([
                 'error' => $validator->errors(),
                 'message' => 'Invalid payload params at row ' . $this->formatParamPath($pathSegments),
             ], 400);
@@ -1654,7 +1655,7 @@ class DataAPIBuilderController extends Controller
         $children = is_array($param['params'] ?? null) ? $param['params'] : [];
 
         if ($this->isPrimitiveArrayParamType($type) && $children !== []) {
-            return response()->json([
+            return Responds::json([
                 'error' => [
                     'params' => ['Primitive array parameters cannot contain nested params.'],
                 ],
@@ -1709,7 +1710,7 @@ class DataAPIBuilderController extends Controller
             $field = 'default';
         }
 
-        return $message === null ? null : response()->json([
+        return $message === null ? null : Responds::json([
             'error' => [$field => [$message]],
             'message' => 'Invalid payload params at row ' . $this->formatParamPath($pathSegments),
         ], 400);
@@ -1799,7 +1800,7 @@ class DataAPIBuilderController extends Controller
         try {
             $this->runtimeVariableParser->validate($payload);
         } catch (InvalidRuntimeVariableException $e) {
-            return response()->json([
+            return Responds::json([
                 'status' => 422,
                 'error' => SafeError::message($e),
                 'message' => SafeError::message($e),
@@ -1939,7 +1940,7 @@ class DataAPIBuilderController extends Controller
             if ($generateListener && $listenerClass === $defaultListenerClass) {
                 $this->ensureAfterHitListener($listenerName, true);
             } elseif ($generateListener && ! class_exists($listenerClass)) {
-                return response()->json([
+                return Responds::json([
                     'status' => 422,
                     'error' => 'Listener class not found',
                     'message' => 'Listener class not found',
@@ -1962,7 +1963,7 @@ class DataAPIBuilderController extends Controller
             if ($generateBeforeExecuteHook && $beforeExecuteHookClass === $defaultBeforeExecuteHookClass) {
                 $this->ensureBeforeExecuteHook($beforeExecuteHookName, true);
             } elseif ($generateBeforeExecuteHook && ! class_exists($beforeExecuteHookClass)) {
-                return response()->json([
+                return Responds::json([
                     'status' => 422,
                     'error' => 'Before execute hook class not found',
                     'message' => 'Before execute hook class not found',
@@ -1978,7 +1979,7 @@ class DataAPIBuilderController extends Controller
             $connection->commit();
               $this->forgetListApiConfigsCache();
               $this->resolver->forget($validated['endpoint'], $validated['method']);
-             return response()->json(["status" => 200, 'message' => 'Data api builder created', 'data'=>$dataApiBuilder], 201);
+             return Responds::json(["status" => 200, 'message' => 'Data api builder created', 'data'=>$dataApiBuilder], 201);
         } catch (\Exception $e) {
 
             $connection->rollBack();
@@ -1987,7 +1988,7 @@ class DataAPIBuilderController extends Controller
             \Log::error("STORE API BUILDER => " . (tenant()->id??'tenant not found'));
             \Log::error("STORE API BUILDER => " . $e->getTraceAsString());
 
-            return response()->json(["status" => 422, "data" => [], "error" => SafeError::message($e)], 422);
+            return Responds::json(["status" => 422, "data" => [], "error" => SafeError::message($e)], 422);
         }
   }
 
@@ -2014,11 +2015,11 @@ class DataAPIBuilderController extends Controller
             ->first();
     }
     if (empty($dataApiBuilder)) {
-        return response()->json(['error' => 'Data api builder not found', 'message' => 'Data api builder not found'], 400);
+        return Responds::notFound(['error' => 'Data api builder not found', 'message' => 'Data api builder not found']);
     }
 
 
-    return response()->json(["status" => 200, 'data'=>$dataApiBuilder], 200);
+    return Responds::json(["status" => 200, 'data'=>$dataApiBuilder], 200);
   }
 
     /**
@@ -2033,7 +2034,7 @@ class DataAPIBuilderController extends Controller
   {
      $definition = ApiConfig::on(DatabaseConnection::configuredName())->find($id);
      if (!$definition) {
-         return response()->json(['error' => 'Data api builder not found', 'message' => 'Data api builder not found'], 400);
+         return Responds::notFound(['error' => 'Data api builder not found', 'message' => 'Data api builder not found']);
      }
      $request->merge(['database_scope' => $this->connectionScope->scope($request, $definition->database_scope ?? 'central')]);
      return $this->runWithDatabaseScope($request, fn () => $this->updateInScope($request, $id));
@@ -2056,7 +2057,7 @@ class DataAPIBuilderController extends Controller
         ->where('id', $id)
         ->first();
     if (empty($dataApiBuilder)) {
-        return response()->json(['error' => 'Data api builder not found', 'message' => 'Data api builder not found'], 400);
+        return Responds::notFound(['error' => 'Data api builder not found', 'message' => 'Data api builder not found']);
     }
     $databaseScopeBeforeSave = (string) ($dataApiBuilder->database_scope ?? 'central');
     $dataApiBuilder->loadMissing('parentTable', 'childTables');
@@ -2160,7 +2161,7 @@ class DataAPIBuilderController extends Controller
             if ($generateListener && $listenerClass === $defaultListenerClass) {
                 $this->ensureAfterHitListener($listenerName, true);
             } elseif ($generateListener && ! class_exists($listenerClass)) {
-                return response()->json([
+                return Responds::json([
                     'status' => 422,
                     'error' => 'Listener class not found',
                     'message' => 'Listener class not found',
@@ -2183,7 +2184,7 @@ class DataAPIBuilderController extends Controller
             if ($generateBeforeExecuteHook && $beforeExecuteHookClass === $defaultBeforeExecuteHookClass) {
                 $this->ensureBeforeExecuteHook($beforeExecuteHookName, true);
             } elseif ($generateBeforeExecuteHook && ! class_exists($beforeExecuteHookClass)) {
-                return response()->json([
+                return Responds::json([
                     'status' => 422,
                     'error' => 'Before execute hook class not found',
                     'message' => 'Before execute hook class not found',
@@ -2201,7 +2202,7 @@ class DataAPIBuilderController extends Controller
             $this->forgetListApiConfigsCache();
             $this->resolver->forget($originalEndpoint, $originalMethod);
             $this->resolver->forget($validated['endpoint'], $validated['method']);
-            return response()->json(["status" => 200, 'message' => 'Data api builder updated', 'data'=>$dataApiBuilder], 200);
+            return Responds::json(["status" => 200, 'message' => 'Data api builder updated', 'data'=>$dataApiBuilder], 200);
         } catch (\Exception $e) {
 
             $connection->rollBack();
@@ -2210,7 +2211,7 @@ class DataAPIBuilderController extends Controller
             \Log::error("UPDATE API BUILDER => " . (tenant()->id??'tenant not found'));
             \Log::error("UPDATE API BUILDER => " . $e->getTraceAsString());
 
-            return response()->json(["status" => 422, "data" => [], "error" => SafeError::message($e)], 422);
+            return Responds::json(["status" => 422, "data" => [], "error" => SafeError::message($e)], 422);
         }
   
   }
@@ -2380,7 +2381,7 @@ class DataAPIBuilderController extends Controller
             $connection->commit();
             $this->forgetListApiConfigsCache();
 
-            return response()->json([
+            return Responds::json([
                 "status" => 200,
                 'message' => 'CRUD API bundle created',
                 'data' => $createdConfigs,
@@ -2392,7 +2393,7 @@ class DataAPIBuilderController extends Controller
             \Log::error("BUNDLE CRUD API BUILDER => " . (tenant()->id??'tenant not found'));
             \Log::error("BUNDLE CRUD API BUILDER => " . $e->getTraceAsString());
 
-            return response()->json(["status" => 422, "data" => [], "error" => SafeError::message($e)], 422);
+            return Responds::json(["status" => 422, "data" => [], "error" => SafeError::message($e)], 422);
         }
   }
 
@@ -2410,7 +2411,7 @@ class DataAPIBuilderController extends Controller
             ->where('id', $id)
             ->first();
         if (empty($dataApiBuilder)) {
-          return response()->json(['error' => 'Data api builder not found'], 400);
+          return Responds::notFound(['error' => 'Data api builder not found']);
         }
       
 
@@ -2420,7 +2421,7 @@ class DataAPIBuilderController extends Controller
         $dataApiBuilder->delete();
 
         $this->forgetListApiConfigsCache();
-        return response()->json(['message' => 'Data api builder deleted']);
+        return Responds::json(['message' => 'Data api builder deleted']);
       }
 
       protected function cacheKey(string $key, ?string $scope = null): string

@@ -2,6 +2,7 @@
 
 namespace ESolution\DataSources\Controllers;
 
+use ESolution\DataSources\Http\Responds;
 use Dedoc\Scramble\Attributes\BodyParameter;
 use ESolution\DataSources\Support\SafeError;
 use ESolution\DataSources\Support\PerPage;
@@ -44,7 +45,7 @@ class UploadBuilderController extends Controller
 
         $paginator = $query->paginate(PerPage::resolve($request->query('per_page')));
 
-        return response()->json($paginator);
+        return Responds::json($paginator);
     }
 
     /**
@@ -86,7 +87,7 @@ class UploadBuilderController extends Controller
         $json = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
         if ($json === false) {
-            return response()->json([
+            return Responds::json([
                 'message' => 'Failed to generate export file.',
             ], 500);
         }
@@ -112,7 +113,7 @@ class UploadBuilderController extends Controller
         $rows = $this->resolveImportRowsFromRequest($request);
 
         if ($rows === null) {
-            return response()->json([
+            return Responds::json([
                 'message' => 'Invalid import format: rows must be array',
                 'errors' => [
                     'rows' => ['Invalid import format: rows must be array'],
@@ -126,7 +127,7 @@ class UploadBuilderController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return response()->json([
+            return Responds::json([
                 'message' => $validator->errors()->first('rows') ?: 'Invalid import format: rows must be array',
                 'errors' => $validator->errors()->toArray(),
             ], 422);
@@ -158,7 +159,7 @@ class UploadBuilderController extends Controller
         } catch (\Throwable $exception) {
             $connection->rollBack();
 
-            return response()->json([
+            return Responds::json([
                 'message' => 'Failed to import upload configurations.',
                 'error' => SafeError::message($exception),
             ], 422);
@@ -166,7 +167,7 @@ class UploadBuilderController extends Controller
 
         Cache::forget('upload-builder:defaults');
 
-        return response()->json([
+        return Responds::json([
             'status' => 200,
             'message' => 'Import completed.',
             'selected' => $summary['selected'],
@@ -206,7 +207,7 @@ class UploadBuilderController extends Controller
     {
         $uploadStorage = $this->uploadStorageConfig();
 
-        return response()->json([
+        return Responds::json([
             'data' => [
                 'default_storage_disk' => $uploadStorage['disk'] ?? 'local',
                 'default_base_path' => $uploadStorage['base_path'] ?? 'uploads/general',
@@ -250,7 +251,7 @@ class UploadBuilderController extends Controller
             $this->resolver->forget($uploadConfig->endpoint);
         }
 
-        return response()->json([
+        return Responds::json([
             'status' => 201,
             'message' => 'Upload builder created successfully',
             'data' => $uploadConfig,
@@ -265,13 +266,13 @@ class UploadBuilderController extends Controller
         $uploadConfig = UploadConfig::query()->find($id) ?? UploadConfig::query()->where('code', $id)->first();
 
         if ($uploadConfig === null) {
-            return response()->json([
+            return Responds::json([
                 'status' => 404,
                 'message' => 'Upload builder not found',
             ], 404);
         }
 
-        return response()->json([
+        return Responds::json([
             'status' => 200,
             'data' => $uploadConfig,
         ]);
@@ -295,7 +296,7 @@ class UploadBuilderController extends Controller
         $uploadConfig = UploadConfig::query()->find($id);
 
         if ($uploadConfig === null) {
-            return response()->json([
+            return Responds::json([
                 'status' => 404,
                 'message' => 'Upload builder not found',
             ], 404);
@@ -317,7 +318,7 @@ class UploadBuilderController extends Controller
             $this->resolver->forget($uploadConfig->endpoint);
         }
 
-        return response()->json([
+        return Responds::json([
             'status' => 200,
             'message' => 'Upload builder updated successfully',
             'data' => $uploadConfig,
@@ -332,7 +333,7 @@ class UploadBuilderController extends Controller
         $uploadConfig = UploadConfig::query()->find($id);
 
         if ($uploadConfig === null) {
-            return response()->json([
+            return Responds::json([
                 'status' => 404,
                 'message' => 'Upload builder not found',
             ], 404);
@@ -341,7 +342,7 @@ class UploadBuilderController extends Controller
         $this->resolver->forget($uploadConfig->endpoint);
         $uploadConfig->delete();
 
-        return response()->json([
+        return Responds::json([
             'status' => 200,
             'message' => 'Upload builder deleted successfully',
             'data' => [],
@@ -357,7 +358,7 @@ class UploadBuilderController extends Controller
         $uploadConfig = UploadConfig::query()->find($id);
 
         if ($uploadConfig === null) {
-            return response()->json([
+            return Responds::json([
                 'status' => 404,
                 'message' => 'Upload builder not found',
             ], 404);
@@ -375,7 +376,7 @@ class UploadBuilderController extends Controller
         $uploadConfig = $uploadConfig->fresh();
         $this->resolver->forget($uploadConfig->endpoint);
 
-        return response()->json([
+        return Responds::json([
             'status' => 200,
             'message' => 'Status updated successfully',
             'data' => $uploadConfig,
@@ -389,7 +390,7 @@ class UploadBuilderController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return response()->json([
+            return Responds::json([
                 'status' => 422,
                 'message' => $validator->errors()->first(),
                 'errors' => $validator->errors()->toArray(),

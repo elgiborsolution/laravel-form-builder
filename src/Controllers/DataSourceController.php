@@ -1,6 +1,8 @@
 <?php
 namespace ESolution\DataSources\Controllers;
 
+use ElgiborSolution\Support\Http\ApiResponse;
+use ESolution\DataSources\Http\Responds;
 use ESolution\DataSources\Support\SafeError;
 use ESolution\DataSources\Contracts\AfterExecuteHookInterface;
 use ESolution\DataSources\Contracts\DataSourceBeforeExecuteHookInterface;
@@ -65,12 +67,13 @@ class DataSourceController extends Controller
       $paginator = $data->paginate(10);
       $this->attachDataSourceParameters($paginator->getCollection(), $connection);
 
-      return $paginator;
+      // Off: the paginator itself (serialized by Laravel, as in 2.x); on: the envelope page.
+      return ApiResponse::enabled() ? Responds::json($paginator) : $paginator;
     }else{
       $data = $data->get();
       $this->attachDataSourceParameters($data, $connection);
     }
-    return response()->json(['data' => $data], 200);
+    return Responds::json(['data' => $data], 200);
   }
 
   /**
@@ -116,7 +119,7 @@ class DataSourceController extends Controller
     $json = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
     if ($json === false) {
-      return response()->json([
+      return Responds::json([
         'message' => 'Failed to generate export file.',
       ], 500);
     }
@@ -148,14 +151,14 @@ class DataSourceController extends Controller
       try {
         $rows = json_decode($rows, true, 512, JSON_THROW_ON_ERROR);
       } catch (\JsonException $exception) {
-        return response()->json([
+        return Responds::json([
           'message' => 'Invalid JSON format in rows payload',
         ], 422);
       }
     }
 
     if (! is_array($rows)) {
-      return response()->json([
+      return Responds::json([
         'message' => 'Invalid import format: rows must be array',
       ], 422);
     }
@@ -168,7 +171,7 @@ class DataSourceController extends Controller
     ]);
 
     if ($validation->fails()) {
-      return response()->json([
+      return Responds::json([
         'message' => $validation->errors()->first('rows') ?: 'Invalid import format: rows must be array',
         'errors' => $validation->errors()->toArray(),
       ], 422);
@@ -188,7 +191,7 @@ class DataSourceController extends Controller
 
     try {
       if (empty($rows)) {
-        return response()->json([
+        return Responds::json([
           'message' => 'No data to import',
         ], 422);
       }
@@ -353,7 +356,7 @@ class DataSourceController extends Controller
         'trace' => $exception->getTraceAsString(),
       ]);
 
-      return response()->json([
+      return Responds::json([
         'message' => 'Import failed',
         'error' => SafeError::message($exception),
       ], 500);
@@ -367,7 +370,7 @@ class DataSourceController extends Controller
       'failed' => $summary['failed'],
     ]);
 
-    return response()->json([
+    return Responds::json([
       'message' => 'Import success',
       'selected' => $summary['selected'],
       'inserted' => $insertedCount,
@@ -476,7 +479,7 @@ class DataSourceController extends Controller
     );
 
     if (isset($dataParam['error'])) {
-      return response()->json([
+      return Responds::json([
         'error' => $dataParam['error'],
         'message' => $dataParam['error'],
       ], 422);
@@ -505,7 +508,7 @@ class DataSourceController extends Controller
       );
 
       if (! $customQueryInspection['valid']) {
-        return response()->json([
+        return Responds::json([
           'error' => $customQueryInspection['message'],
           'message' => $customQueryInspection['message'],
           'valid' => false,
@@ -519,7 +522,7 @@ class DataSourceController extends Controller
         $columnName = (string) ($parameter['param_name'] ?? '');
 
         if ($columnName !== '' && ! in_array($columnName, $parameterColumns, true)) {
-          return response()->json([
+          return Responds::json([
             'error' => "Unknown column '{$columnName}'",
             'message' => "Unknown column '{$columnName}'",
             'valid' => false,
@@ -551,7 +554,7 @@ class DataSourceController extends Controller
       if ($beforeExecuteHookClass === $defaultBeforeExecuteHookClass) {
         $this->ensureBeforeExecuteHook($beforeExecuteHookName, true);
       } elseif (! class_exists($beforeExecuteHookClass)) {
-        return response()->json([
+        return Responds::json([
           'error' => 'Before execute hook class not found',
           'message' => 'Before execute hook class not found',
         ], 422);
@@ -562,7 +565,7 @@ class DataSourceController extends Controller
       if ($afterExecuteHookClass === $defaultAfterExecuteHookClass) {
         $this->ensureAfterExecuteHook($afterExecuteHookName, true);
       } elseif (! class_exists($afterExecuteHookClass)) {
-        return response()->json([
+        return Responds::json([
           'error' => 'After execute hook class not found',
           'message' => 'After execute hook class not found',
         ], 422);
@@ -591,7 +594,7 @@ class DataSourceController extends Controller
         $dataSource->parameters()->createMany($dataParam);
     }
 
-    return response()->json($dataSource, 201);
+    return Responds::json($dataSource, 201);
   }
 
   /**
@@ -605,7 +608,7 @@ class DataSourceController extends Controller
   {
     $dataSource = DataSource::with(['parameters', 'hooks'])->findOrFail($id);
     if (empty($dataSource)) {
-      return response()->json(['error' => 'Data source not found'], 422);
+      return Responds::json(['error' => 'Data source not found'], 422);
     }
 
     $payload = $dataSource->toArray();
@@ -628,7 +631,7 @@ class DataSourceController extends Controller
       'listener_path' => $dataSource->afterExecuteHook->listener_class,
     ] : null;
 
-    return response()->json($payload);
+    return Responds::json($payload);
   }
 
   /**
@@ -649,7 +652,7 @@ class DataSourceController extends Controller
   {
     $dataSource = DataSource::findOrFail($id);
     if (empty($dataSource)) {
-      return response()->json(['error' => 'Data source not found'], 422);
+      return Responds::json(['error' => 'Data source not found'], 422);
     }
     $request->merge([
       'use_custom_query' => filter_var($request->input('use_custom_query'), FILTER_VALIDATE_BOOLEAN),
@@ -738,7 +741,7 @@ class DataSourceController extends Controller
     );
 
     if (isset($dataParam['error'])) {
-      return response()->json([
+      return Responds::json([
         'error' => $dataParam['error'],
         'message' => $dataParam['error'],
       ], 422);
@@ -761,7 +764,7 @@ class DataSourceController extends Controller
       );
 
       if (! $customQueryInspection['valid']) {
-        return response()->json([
+        return Responds::json([
           'error' => $customQueryInspection['message'],
           'message' => $customQueryInspection['message'],
           'valid' => false,
@@ -775,7 +778,7 @@ class DataSourceController extends Controller
         $columnName = (string) ($parameter['param_name'] ?? '');
 
         if ($columnName !== '' && ! in_array($columnName, $parameterColumns, true)) {
-          return response()->json([
+          return Responds::json([
             'error' => "Unknown column '{$columnName}'",
             'message' => "Unknown column '{$columnName}'",
             'valid' => false,
@@ -800,7 +803,7 @@ class DataSourceController extends Controller
       if ($beforeExecuteHookClass === $defaultBeforeExecuteHookClass) {
         $this->ensureBeforeExecuteHook($beforeExecuteHookName, true);
       } elseif (! class_exists($beforeExecuteHookClass)) {
-        return response()->json([
+        return Responds::json([
           'error' => 'Before execute hook class not found',
           'message' => 'Before execute hook class not found',
         ], 422);
@@ -811,7 +814,7 @@ class DataSourceController extends Controller
       if ($afterExecuteHookClass === $defaultAfterExecuteHookClass) {
         $this->ensureAfterExecuteHook($afterExecuteHookName, true);
       } elseif (! class_exists($afterExecuteHookClass)) {
-        return response()->json([
+        return Responds::json([
           'error' => 'After execute hook class not found',
           'message' => 'After execute hook class not found',
         ], 422);
@@ -858,7 +861,7 @@ class DataSourceController extends Controller
 
     
 
-    return response()->json($dataSource->load(['parameters']));
+    return Responds::json($dataSource->load(['parameters']));
   }
 
   /**
@@ -880,7 +883,7 @@ class DataSourceController extends Controller
         )
       );
 
-      return response()->json($result, $result['valid'] ? 200 : 422);
+      return Responds::json($result, $result['valid'] ? 200 : 422);
     });
   }
 
@@ -903,7 +906,7 @@ class DataSourceController extends Controller
         )
       );
 
-      return response()->json($result, $result['valid'] ? 200 : 422);
+      return Responds::json($result, $result['valid'] ? 200 : 422);
     });
   }
 
@@ -918,12 +921,12 @@ class DataSourceController extends Controller
   {
     $dataSource = DataSource::findOrFail($id);
     if (empty($dataSource)) {
-      return response()->json(['error' => 'Data source not found'], 422);
+      return Responds::json(['error' => 'Data source not found'], 422);
     }
     $dataSource->parameters()->delete();
 
     DataSource::destroy($id);
-    return response()->json(['message' => 'Data source deleted']);
+    return Responds::json(['message' => 'Data source deleted']);
   }
 
   /**
@@ -1352,7 +1355,7 @@ class DataSourceController extends Controller
       $connectionName = $this->resolveExecutionConnectionNameFromRequest($request);
       $tableList = $this->databaseMetadataProvider->listTables($connectionName);
 
-      return response()->json(['data' => $tableList]);
+      return Responds::json(['data' => $tableList]);
     });
   }
 
@@ -1369,7 +1372,7 @@ class DataSourceController extends Controller
       try {
         $connectionName = $this->resolveExecutionConnectionNameFromRequest($request);
         if (! in_array((string) $table, $this->databaseMetadataProvider->listTables($connectionName), true)) {
-          return response()->json(['message' => 'Table not found in the chosen database scope.'], 404);
+          return Responds::json(['message' => 'Table not found in the chosen database scope.'], 404);
         }
         $columnList = $this->databaseMetadataProvider->listColumns((string) $table, $connectionName);
         $hasDeletedAt = $this->tableHasColumn((string) $table, 'deleted_at', $connectionName, $columnList);
@@ -1392,7 +1395,7 @@ class DataSourceController extends Controller
           }
         }
 
-        return response()->json([
+        return Responds::json([
           'data' => $columnList,
           'meta' => [
             'has_deleted_at' => $hasDeletedAt,
@@ -1400,7 +1403,7 @@ class DataSourceController extends Controller
           ],
         ]);
       } catch (\Exception $e) {
-        return response()->json(['error' => 'Table not found'], 404);
+        return Responds::json(['error' => 'Table not found'], 404);
       }
     });
   }
@@ -1418,7 +1421,7 @@ class DataSourceController extends Controller
   {
     $dataSourceMatch = $this->resolveDataSourceForExecution((string) $id, $routePath);
     if ($dataSourceMatch === null) {
-      return response()->json(['message' => 'Data source not found'], 422);
+      return Responds::json(['message' => 'Data source not found'], 422);
     }
     if ($denied = $this->validateDataSourceDatabaseScope($request, $dataSourceMatch[0])) {
       return $denied;
@@ -1579,7 +1582,7 @@ class DataSourceController extends Controller
       return null;
     }
 
-    return response()->json([
+    return Responds::json([
       'status' => 403,
       'error' => 'Data source access denied',
       'message' => 'This data source cannot be accessed from the current database scope.',

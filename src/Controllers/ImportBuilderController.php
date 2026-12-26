@@ -2,6 +2,7 @@
 
 namespace ESolution\DataSources\Controllers;
 
+use ESolution\DataSources\Http\Responds;
 use ESolution\DataSources\Support\SafeError;
 use ESolution\DataSources\Support\PerPage;
 use App\Http\Controllers\Controller;
@@ -51,7 +52,7 @@ class ImportBuilderController extends Controller
 
     protected function importResponse(bool $success, string $message, mixed $data = null, int $status = 200): JsonResponse
     {
-        return response()->json([
+        return Responds::json([
             'success' => $success,
             'message' => $message,
             'data' => $data,

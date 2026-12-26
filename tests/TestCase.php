@@ -2,6 +2,7 @@
 
 namespace ESolution\DataSources\Tests;
 
+use ElgiborSolution\Support\SupportServiceProvider;
 use ESolution\DataSources\Providers\DataSourcesServiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Orchestra\Testbench\TestCase as Orchestra;
@@ -12,7 +13,7 @@ abstract class TestCase extends Orchestra
 
     protected function getPackageProviders($app): array
     {
-        return [DataSourcesServiceProvider::class];
+        return [SupportServiceProvider::class, DataSourcesServiceProvider::class];
     }
 
     protected function defineEnvironment($app): void

@@ -1,0 +1,5 @@
+# Money, migrations and auth: owner attention (review not required by branch protection).
+/database/migrations/ @elgibor-solution
+/src/Support/DataSourceConnectionScope.php @elgibor-solution
+/src/Support/OutboundUrlGuard.php @elgibor-solution
+/src/Http/Middleware/ @elgibor-solution

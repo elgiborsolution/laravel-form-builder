@@ -55,7 +55,9 @@ class DataSourceScopeTest extends TestCase
         $this->app->instance('config', new Repository([
             'datasources' => ['database_connection' => 'central'],
             'database' => ['default' => 'central'],
+            'elgibor' => ['tenancy' => ['gate' => 'elgibor.tenant-access', 'user_attribute' => 'tenant_id']],
         ]));
+        $this->app->bind(\ElgiborSolution\Support\Tenancy\TenantResolver::class, fn ($app) => new \ElgiborSolution\Support\Tenancy\DefaultTenantResolver($app));
         $capsule = new Manager($this->app);
         foreach (['central', 'tenant_a', 'tenant_b'] as $connection) {
             $capsule->addConnection(['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => ''], $connection);
@@ -87,7 +89,7 @@ class DataSourceScopeTest extends TestCase
         \Illuminate\Pagination\Paginator::queryStringResolver(static fn () => []);
         // Tenant access is deny-by-default; these scope tests grant every tenant.
         $gate = new \Illuminate\Auth\Access\Gate($this->app, fn () => null);
-        $gate->define('datasources.select-tenant', fn () => true);
+        $gate->define('elgibor.tenant-access', fn () => true);
         $this->app->instance(\Illuminate\Contracts\Auth\Access\Gate::class, $gate);
         Facade::setFacadeApplication($this->app);
         DB::setDefaultConnection('central');
@@ -163,7 +165,7 @@ class DataSourceScopeTest extends TestCase
     private function request(array $payload = [], string $tenant = '', string $method = 'GET'): Request
     {
         $request = Request::create('/api/data-source', $method, $payload, [], [], $tenant === '' ? [] : ['HTTP_X_TENANT' => $tenant]);
-        $request->setUserResolver(fn () => (object) ['id' => 1]);
+        $request->setUserResolver(fn () => new \Illuminate\Auth\GenericUser(['id' => 1]));
         return $request;
     }
 
@@ -345,7 +347,7 @@ class DataSourceScopeTest extends TestCase
         }
     }
 
-    public function test_tenant_access_is_denied_without_gate_policy_or_matching_user_tenant(): void
+    public function test_tenant_access_is_denied_without_gate_or_matching_user_tenant(): void
     {
         $this->app->instance(\Illuminate\Contracts\Auth\Access\Gate::class, new \Illuminate\Auth\Access\Gate($this->app, fn () => null));
 
@@ -361,7 +363,7 @@ class DataSourceScopeTest extends TestCase
     public function test_host_tenant_access_gate_blocks_metadata_validation_and_creation_before_initialization(): void
     {
         $gate = new \Illuminate\Auth\Access\Gate($this->app, fn () => null);
-        $gate->define('datasources.select-tenant', fn ($user, $tenant) => $tenant->getTenantKey() === 'a');
+        $gate->define('elgibor.tenant-access', fn ($user, string $tenantId) => $tenantId === 'a');
         $this->app->instance(\Illuminate\Contracts\Auth\Access\Gate::class, $gate);
         $allowed = $this->request(['database_scope' => 'tenant', 'tenant_id' => 'a']);
         $this->assertSame(200, $this->controller->listTables($allowed)->getStatusCode());
@@ -497,7 +499,7 @@ class DataSourceScopeTest extends TestCase
     public function test_api_builder_honors_tenant_access_restrictions_before_creation_or_bundling(): void
     {
         $gate = new \Illuminate\Auth\Access\Gate($this->app, fn () => null);
-        $gate->define('datasources.select-tenant', fn ($user, $tenant) => $tenant->getTenantKey() === 'a');
+        $gate->define('elgibor.tenant-access', fn ($user, string $tenantId) => $tenantId === 'a');
         $this->app->instance(\Illuminate\Contracts\Auth\Access\Gate::class, $gate);
         foreach (['store', 'bundleCrud'] as $operation) {
             try {

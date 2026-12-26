@@ -16,9 +16,12 @@ https://github.com/elgiborsolution/laravel-form-builder.git
 
 - [Features](#features)
 - [Installation](#installation)
+- [Configuration](#configuration)
 - [Quick Start](#quick-start)
 - [Security](#security)
 - [Permissions](#permissions)
+- [Events](#events)
+- [Testing](#testing)
 - [Upgrading](#upgrading)
 - [Documentation](#documentation)
 - [Architecture](#architecture)
@@ -47,8 +50,8 @@ https://github.com/elgiborsolution/laravel-form-builder.git
 
 ## Installation
 
-Requires PHP 8.2+ and Laravel 12 or 13. Read [Security](#security) and grant the
-[permissions](#permissions) before exposing the builder.
+Requires PHP 8.3+, Laravel 12 or 13 and `elgibor-solution/laravel-support` ^1.0 (installed with the
+package). Read [Security](#security) and grant the [permissions](#permissions) before exposing the builder.
 
 ### 1. Require the package
 
@@ -56,45 +59,73 @@ Requires PHP 8.2+ and Laravel 12 or 13. Read [Security](#security) and grant the
 composer require elgibor-solution/laravel-form-builder
 ```
 
-### 2. Install the runtime registry scaffold
+### 2. Install
 
 ```bash
 php artisan datasources:install
 ```
 
-This command creates `app/Runtime/AppRuntimeVariableRegistry.php` only when it does not already exist.
-No `AppServiceProvider` changes or manual registry binding are needed.
+Publishes `config/datasources.php` (kept if it exists; `--force` overwrites it), creates
+`app/Runtime/AppRuntimeVariableRegistry.php` only when it does not already exist, and prints the
+permissions and next steps. No `AppServiceProvider` changes or manual registry binding are needed.
 
-If you also want the package config published during install, use:
+### 3. Run migrations
 
-```bash
-php artisan datasources:install --publish-config
-```
-
-### 3. Publish migrations
-
-```bash
-php artisan vendor:publish --provider="ESolution\DataSources\Providers\DataSourcesServiceProvider" --tag=datasources-migrations
-```
-
-### 4. Run migrations
+Migrations are loaded from the package (publishing them with `--tag=datasources-migrations` is optional):
 
 ```bash
 php artisan migrate
 ```
 
-### 5. Verify route prefix
+## Configuration
 
-By default, package routes are registered under the `api` prefix. You can adjust this in `config/datasources.php` or with environment variables such as:
+`config/datasources.php`. Routes (all sibling `PackageRoutes::api()` groups of
+`elgibor-solution/laravel-support`; defaults keep the 2.x URLs, names and middleware):
 
-```env
-DATASOURCES_ROUTE_PREFIX=api
-DATASOURCES_ROUTE_VERSION=
+```php
+'routes' => [
+    'enabled' => true,                                   // false: no routes at all
+    'prefix' => env('DATASOURCES_ROUTE_PREFIX', 'api'),
+    'version' => env('DATASOURCES_ROUTE_VERSION'),
+    'name' => 'datasources.',
+    'middleware' => ['api', 'auth:api'],                 // management (builder) routes
+    'management' => ['reserved_paths' => [/* ... */]],
+    'dynamic' => ['prefix' => null, 'middleware' => ['api', 'auth:api']], // generated runtime APIs
+    'tenant' => ['enabled' => true, 'middleware' => ['api', 'auth:api']], // data-source-tenant/* (stancl only)
+],
 ```
 
-### 6. Configure the package database connection
+`ForceDatabaseConnection` is always appended to the management and tenant stacks.
 
-Set the connection the package should use for its models, queries, and migrations:
+**Responses (optional envelope).** Unchanged by default. With `ELGIBOR_RESPONSE_ENVELOPE=true`
+(`config('elgibor.responses.envelope')`, one switch for every Elgibor package) every JSON response of
+these routes, including the generated runtime APIs, uses `{status, message, data, errors}` (+ `meta` on
+pages): the old body becomes `data` (a `{status, message, data}` body keeps its message), paginators
+become `data` + `meta`, errors become `{message, errors}` and not-found answers become **404** (2.x
+answers some of them with **400**, kept with the envelope off). Because the runtime catch-all route
+answers every URL under its prefix, unknown URLs under it (default `api/...`) then get an envelope 404
+instead of the host app's 404. Off (default):
+
+```json
+{"status": 200, "message": "Form updated successfully", "data": {"id": 1, "code": "F1"}}
+{"error": "Data picker not found"}
+```
+
+On:
+
+```json
+{"status": 200, "message": "Form updated successfully", "data": {"id": 1, "code": "F1"}, "errors": null}
+{"status": 404, "message": "Data picker not found", "data": null, "errors": null}
+```
+
+The Postman collection (`GET form-builder/postman`) still describes the 2.x (envelope-off) bodies.
+
+**Tenancy.** `X-Tenant` / `tenant_id` select a tenant database only when laravel-support's
+`TenantResolver` allows it: the Gate `elgibor.tenant-access` (`fn ($user, string $tenantId) => ...`)
+when defined, else the user's `ELGIBOR_TENANT_USER_ATTRIBUTE` (default `tenant_id`) must equal the
+tenant key. See `config/elgibor.php` (`php artisan vendor:publish --tag=elgibor-config`).
+
+**Package database connection.** Set the connection the package should use for its models, queries, and migrations:
 
 ```env
 LARAVEL_FORM_BUILDER_DB_CONNECTION=tenant
@@ -122,7 +153,7 @@ GET /api/data-source/users-list/query?page=1&per_page=10
 
 ## Security
 
-Requirements: PHP 8.2+, Laravel 12 or 13. `stancl/tenancy` is optional (only needed for `X-Tenant` / tenant scope).
+Requirements: PHP 8.3+, Laravel 12 or 13. `stancl/tenancy` is optional (only needed for `X-Tenant` / tenant scope).
 
 > **Generated CRUD endpoints have no per-record ownership check by default.** Any user who
 > passes the route's auth/permission middleware can read, update or delete any row by id.
@@ -132,7 +163,7 @@ Requirements: PHP 8.2+, Laravel 12 or 13. `stancl/tenancy` is optional (only nee
 > `SELECT`-only grants. The SQL keyword filter is defence in depth, not a sandbox.
 
 - **Authentication by default.** Management (builder) routes use `['api', 'auth:api']`
-  (`datasources.routes.management.middleware`). Generated runtime APIs (API Builder,
+  (`datasources.routes.middleware`). Generated runtime APIs (API Builder,
   Upload Builder, Import Builder and data source URLs) use `['api', 'auth:api']` plus
   each config's own `middlewares` (`datasources.routes.dynamic.middleware`). Set the
   dynamic list to `['api']` only if you intentionally publish public APIs, and then add
@@ -170,9 +201,10 @@ Requirements: PHP 8.2+, Laravel 12 or 13. `stancl/tenancy` is optional (only nee
   **and** the user has `FormBuilder.DataSources.Debug`.
 - **`X-Tenant`** never initializes tenancy directly: the switch goes through
   `DataSourceConnectionScope`, which requires an authenticated user and is **deny by
-  default**: access is granted by your `datasources.select-tenant` gate, else a Tenant
-  policy `view`, else when the user's `tenant_id` (`datasources.tenancy.user_tenant_attribute`)
-  equals the tenant key. Tenancy is ended after the request. Tenant routes do not use
+  default**: the tenant is looked up first, then its key must pass laravel-support's
+  `TenantResolver::allows()` (your `elgibor.tenant-access` gate, else the user's
+  `ELGIBOR_TENANT_USER_ATTRIBUTE`, default `tenant_id`). Without a user, only a tenant your own
+  service-auth middleware put in the request attribute `elgibor.trusted_tenant` is accepted. Tenancy is ended after the request. Tenant routes do not use
   stancl's request-data initializer; the catch-all dynamic route sits behind the dynamic
   auth middleware, so nothing is looked up before authentication. Authentication runs before the
   tenant switch, so users/tokens must resolve on the central connection.
@@ -247,57 +279,34 @@ Runtime routes need authentication only (plus each config's middlewares, where y
 `can:...`): `GET data-source/{id}[/query|/{path}]`, generated API Builder endpoints,
 `upload/{endpoint}`, `{endpoint}/import[/test|/stage|/template|/temporary/{uuid}]`.
 
+## Events
+
+`ESolution\DataSources\Events\AfterRunnerApiBuiderEvent` (also aliased as
+`App\Events\AfterRunnerApiBuiderEvent` when the app has no such class): dispatched after a successful
+API Builder response, only when the API config names an existing listener class (registered on the fly).
+Fields: `apiConfig`, `request`, `response` (the JSON response sent, enveloped when
+`ELGIBOR_RESPONSE_ENVELOPE` is on), `resolvedId`, `payload`, `result`, `action`, `beforeData`.
+
+## Testing
+
+```bash
+composer test            # PHPUnit (SQLite); DB_CONNECTION=mysql|pgsql runs against a real server
+composer analyse         # PHPStan level 5 (baseline)
+composer openapi:check   # docs/openapi.json up to date
+```
+
+`tests/Feature/LegacyResponsesTest.php` pins every management and generated API response of 2.2.1
+(envelope off, byte for byte) and its envelope conversion (envelope on). In apps, test against the real
+routes with `actingAs($user, 'api')` and grant abilities with `Gate::before` / `Gate::define`.
+
 ## Upgrading
 
-### To 2.1
-
-1. **Duplicate picker / table builder codes block the new migration.** It adds unique indexes on
-   `data_pickers.code` and `data_table_builders.code` and stops with the duplicate codes listed
-   (nothing is deleted). Find them first:
-   `SELECT code, COUNT(*) FROM data_table_builders GROUP BY code HAVING COUNT(*) > 1;` (same for
-   `data_pickers`), rename or remove the extras, then `php artisan migrate`.
-2. `per_page` above 100 is now clamped (raise `LARAVEL_FORM_BUILDER_MAX_PER_PAGE` if needed). The
-   Table Builder custom API executor clamps instead of returning 422.
-
-### To 2.0
-
-1. **Auth is now required everywhere.** Management, tenant and dynamic routes default to
-   `['api', 'auth:api']`. If your app uses another guard (e.g. Sanctum), set
-   `datasources.routes.*.middleware` in the published config.
-2. **Grant the permissions** above to your admin roles
-   (`php artisan authentication:sync-permissions ...`) or define Gates; otherwise builder
-   routes return 403.
-3. **Public generated APIs** must now be opted into by setting
-   `datasources.routes.dynamic.middleware` to `['api']`.
-4. **Custom SQL**: queries containing `;`, `INTO`, `SLEEP`, `COPY`, `FOR UPDATE`, etc. are now
-   rejected (also at runtime). Review stored data sources. Optionally set
-   `LARAVEL_FORM_BUILDER_QUERY_CONNECTION` to a read-only connection.
-5. **`isDebug`** needs `app.debug=true` and `FormBuilder.DataSources.Debug`.
-6. **`X-Tenant`** requires an authenticated user allowed by your `datasources.select-tenant`
-   gate, a Tenant policy `view`, or a matching `tenant_id` user attribute; otherwise 403.
-   Apps that authenticate tenant-local users should define that gate. Apps without
-   `stancl/tenancy` get 422 when sending the header.
-7. **Uploads** without `allowed_extensions` now only accept the default allow-list, and stored
-   file names use the detected extension.
-8. **Hook generation** from the builder is off by default; create hook classes in code, or set
-   `LARAVEL_FORM_BUILDER_ALLOW_HOOK_GENERATION=true` and grant `FormBuilder.Hooks.Create`.
-   Hook classes must implement the package interfaces (`DataSourceBeforeExecuteHookInterface`,
-   `AfterExecuteHookInterface`, `BeforeExecuteHookInterface`, `ImportBeforeExecuteHookInterface`,
-   `ImportAfterExecuteHookInterface`); duck-typed legacy import hooks are no longer called.
-9. Placeholders inside quotes (`'{id}'`, `':name'`) are rejected; remove the quotes, values
-   are quoted automatically.
-10. Requires Laravel 12 or 13 (dropped 10/11).
-11. `{{ runtime.variables }}` inside custom SQL are now bound values. If one is used as an
-    identifier (table/column name), register it with type `identifier`.
-12. Table Builder custom APIs pointing at internal hosts need
-    `LARAVEL_FORM_BUILDER_CUSTOM_API_ALLOWED_HOSTS`.
-13. Runtime variables in `table_name` / `columns` must be registered with type `identifier`;
-    request values are no longer `{{ }}`-expanded.
-14. The tenant route group no longer adds stancl's `InitializeTenancyByRequestData`; tenancy is
-    switched by `X-Tenant` through `DataSourceConnectionScope` after authentication.
-15. `GET data-source/{id}` with a numeric id is the resource *show* route
-    (`FormBuilder.DataSources.View`); run a data source by its non-numeric route path.
-16. Custom SQL on `query_connection` gets a statement timeout (`LARAVEL_FORM_BUILDER_QUERY_TIMEOUT`, default 15s).
+3.0 changes the routes config shape (`routes.management.middleware` → `routes.middleware`, new
+`routes.enabled`), moves tenant access to laravel-support (`elgibor.tenant-access` gate,
+`ELGIBOR_TENANT_USER_ATTRIBUTE`; `tenancy` key, `datasources.select-tenant` gate and Tenant-policy
+fallback removed), stops merging the config under `laravel-form-builder` / `data-sources`, drops
+`datasources:install --publish-config` and requires PHP 8.3. The response envelope is opt-in. Customized
+removed keys throw `LegacyConfigException` until moved. Step by step (and the 2.x notes): [UPGRADE.md](UPGRADE.md).
 
 ## Documentation
 

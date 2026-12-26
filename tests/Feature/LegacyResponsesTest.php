@@ -122,6 +122,73 @@ class LegacyResponsesTest extends TestCase
     }
 
     /**
+     * Same scenario with ELGIBOR_RESPONSE_ENVELOPE on: every response is the legacy one converted by the
+     * design's mechanical rule (old body -> data, paginator -> data + meta, error -> message/errors,
+     * not-found 400 -> 404).
+     */
+    public function test_on_mode_converts_every_legacy_response_by_the_mechanical_rule(): void
+    {
+        config(['elgibor.responses.envelope' => true]);
+        $legacy = json_decode(file_get_contents(self::FIXTURE), true, flags: JSON_THROW_ON_ERROR);
+
+        foreach ($this->scenario() as $case => $response) {
+            $expected = self::envelopeOf($legacy[$case]);
+            $this->assertSame($expected['status'], $response['status'], "status: {$case}");
+            $this->assertSame($expected, json_decode($response['body'], true), "envelope: {$case}");
+        }
+    }
+
+    /** @param  array{status: int, body: string}  $legacy */
+    private static function envelopeOf(array $legacy): array
+    {
+        $status = $legacy['status'];
+        $old = json_decode($legacy['body'], true);
+        $envelope = fn (int $status, string $message, mixed $data = null, mixed $errors = null, ?array $meta = null) => ['status' => $status,
+            'message' => $message, 'data' => $data, 'errors' => $errors] + ($meta === null ? [] : ['meta' => $meta]);
+        $page = fn (array $p) => ['current_page' => $p['current_page'], 'per_page' => $p['per_page'], 'total' => $p['total'], 'last_page' => $p['last_page']];
+        $isPage = fn (mixed $v) => is_array($v) && isset($v['current_page'], $v['last_page']) && array_key_exists('data', $v);
+
+        if ($status < 300) {
+            $reason = Response::$statusTexts[$status];
+            if ($isPage($old)) {
+                return $envelope($status, $reason, $old['data'], null, $page($old));
+            }
+            $legacyEnvelope = is_array($old) && ! array_is_list($old)
+                && (array_key_exists('message', $old) || is_int($old['status'] ?? null) && array_key_exists('data', $old));
+            if (! $legacyEnvelope) {
+                return $envelope($status, $reason, $old);
+            }
+            $rest = array_diff_key($old, array_flip(['status', 'message', 'success', 'meta']));
+            $data = array_keys($rest) === ['data'] ? $rest['data'] : ($rest === [] ? null : $rest);
+            $message = $old['message'] ?? $reason;
+
+            return $isPage($data)
+                ? $envelope($status, $message, $data['data'], null, $page($data))
+                : $envelope($status, $message, $data, null, $old['meta'] ?? null);
+        }
+
+        $notFound400 = $status === 400 && str_ends_with((string) ($old['message'] ?? $old['error'] ?? ''), 'not found');
+        $status = $notFound400 ? 404 : $status;
+        $message = match (true) {
+            $old === ['message' => 'Unauthenticated.'] => 'Unauthenticated.',
+            $status >= 500 => 'Server error.',
+            str_starts_with((string) ($old['message'] ?? ''), 'No query results') => 'Not found.', // never names the model
+            default => is_string($old['message'] ?? null) ? $old['message'] : (is_string($old['error'] ?? null) ? $old['error'] : Response::$statusTexts[$status]),
+        };
+        $errors = $old['errors'] ?? (is_array($old['error'] ?? null) ? $old['error'] : ($old['data']['errors'] ?? null));
+
+        return $envelope($status, $message, null, $errors);
+    }
+
+    public function test_on_mode_keeps_host_routes_and_package_services_called_from_them_unchanged(): void
+    {
+        config(['elgibor.responses.envelope' => true]);
+        Route::middleware('api')->get('host/picker', fn () => app(\ESolution\DataSources\Controllers\DataPickerController::class)->show(request(), 'NOPE'));
+
+        $this->getJson('/host/picker')->assertStatus(400)->assertExactJson(['error' => 'Data picker not found']);
+    }
+
+    /**
      * @return array<string, array{status: int, body: string}>
      */
     protected function scenario(): array
@@ -187,6 +254,7 @@ class LegacyResponsesTest extends TestCase
         ]));
         $rec('ds_store_422', $this->postJson('/api/data-source', ['use_custom_query' => false]));
         $rec('ds_index_200', $this->getJson('/api/data-source'));
+        $rec('ds_index_paged_200', $this->getJson('/api/data-source?page=1'));
         $rec('ds_show_200', $this->getJson('/api/data-source/1'));
         $rec('ds_show_422', $this->getJson('/api/data-source/999'));
         $rec('ds_update_200', $this->putJson('/api/data-source/2', [
