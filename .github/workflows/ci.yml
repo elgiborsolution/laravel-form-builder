@@ -31,3 +31,43 @@ jobs:
       - run: composer validate --strict
       - run: composer audit
       - run: composer test
+
+  # SQLite hides type issues: run the SQL-binding tests on the production engines.
+  databases:
+    name: ${{ matrix.db }} / PHP 8.4 / Laravel 13
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { db: pgsql, port: 5432, username: postgres }
+          - { db: mysql, port: 3306, username: root }
+    services:
+      pgsql:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: secret, POSTGRES_DB: testing }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.0
+        env: { MYSQL_ROOT_PASSWORD: secret, MYSQL_DATABASE: testing }
+        ports: ['3306:3306']
+        options: --health-cmd "mysqladmin ping -psecret" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DB_CONNECTION: ${{ matrix.db }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: ${{ matrix.port }}
+      DB_DATABASE: testing
+      DB_USERNAME: ${{ matrix.username }}
+      DB_PASSWORD: secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql, pdo_mysql, bcmath, intl
+          coverage: none
+          tools: composer:v2
+      - run: composer require --dev --no-update "orchestra/testbench:^11.0"
+      - run: composer update --prefer-dist --no-interaction --no-progress
+      - run: vendor/bin/phpunit tests/Feature/DecimalFilterTest.php
