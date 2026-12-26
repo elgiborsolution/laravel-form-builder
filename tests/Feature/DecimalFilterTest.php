@@ -44,11 +44,12 @@ class DecimalFilterTest extends TestCase
             $table->id();
             $table->string('ref');
             $table->decimal('amount', 20, 2);
+            $table->integer('qty');
         });
         DB::table('ledger_amounts')->insert([
-            ['ref' => 'A', 'amount' => '123456789012345.67'],
-            ['ref' => 'B', 'amount' => '123456789012345.66'],
-            ['ref' => 'C', 'amount' => '0.30'],
+            ['ref' => 'A', 'amount' => '123456789012345.67', 'qty' => 5],
+            ['ref' => 'B', 'amount' => '123456789012345.66', 'qty' => 6],
+            ['ref' => 'C', 'amount' => '0.30', 'qty' => 7],
         ]);
     }
 
@@ -83,11 +84,39 @@ class DecimalFilterTest extends TestCase
 
         // Both values are the same IEEE double; only an exact decimal comparison tells them apart.
         DB::table('ledger_amounts')->insert([
-            ['ref' => 'D', 'amount' => '12345678901234567.01'],
-            ['ref' => 'E', 'amount' => '12345678901234567.02'],
+            ['ref' => 'D', 'amount' => '12345678901234567.01', 'qty' => 0],
+            ['ref' => 'E', 'amount' => '12345678901234567.02', 'qty' => 0],
         ]);
 
         $this->assertSame(['D'], $this->refs($this->tableSource('float'), ['amount' => '12345678901234567.01']));
+    }
+
+    public function test_decimal_filter_on_integer_column_compares_by_value(): void
+    {
+        $this->requireServerDatabase();
+
+        $this->assertSame(['A'], $this->refs($this->tableSource('float', 'qty'), ['qty' => '5.0']));
+        $this->assertSame([], $this->refs($this->tableSource('float', 'qty'), ['qty' => '5.5']));
+        $this->assertSame(['B', 'C'], $this->refs($this->tableSource('float', 'qty', '>'), ['qty' => '5.5']));
+    }
+
+    public function test_custom_query_float_parameter_on_integer_column_compares_by_value(): void
+    {
+        $source = fn () => $this->source(true, 'select ref from ledger_amounts where qty = :qty order by ref', [
+            ['name' => 'qty', 'type' => 'float', 'required' => true],
+        ]);
+
+        $this->assertSame(['A'], $this->refs($source(), ['qty' => '5.0']));
+        $this->assertSame([], $this->refs($source(), ['qty' => '5.5']));
+    }
+
+    public function test_like_filter_on_float_parameter_takes_partial_input_unvalidated(): void
+    {
+        $this->requireServerDatabase();
+
+        // Partial numeric input such as "12." is a contains-search, not a number.
+        DB::table('ledger_amounts')->insert(['ref' => 'X12.', 'amount' => '1', 'qty' => 1]);
+        $this->assertSame(['X12.'], $this->refs($this->tableSource('float', 'ref', 'LIKE'), ['ref' => '12.']));
     }
 
     /** @return array<string, array{0: mixed}> */
@@ -131,14 +160,14 @@ class DecimalFilterTest extends TestCase
         ]);
     }
 
-    protected function tableSource(string $type): DataSource
+    protected function tableSource(string $type, string $column = 'amount', string $operator = '='): DataSource
     {
         return $this->source(false, '', [], [(object) [
-            'param_name' => 'amount',
+            'param_name' => $column,
             'param_type' => $type,
             'is_required' => 1,
             'param_default_value' => null,
-            'operator' => '=',
+            'operator' => $operator,
         ]]);
     }
 

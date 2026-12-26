@@ -19,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
@@ -26,6 +27,7 @@ use Throwable;
 
 class DataQueryService
 {
+    protected const DECIMAL_TYPES = ['float', 'numeric', 'decimal'];
     protected const ALLOWED_FILTER_OPERATORS = ['=', '!=', '>', '<', '>=', '<=', 'LIKE', 'NOT LIKE', 'ILIKE', 'NOT ILIKE'];
     protected const JSON_NATIVE_COLUMN_TYPES = ['json', 'jsonb'];
     protected const JSON_AUTO_DECODE_TEXT_COLUMN_TYPES = ['mediumtext', 'longtext'];
@@ -231,13 +233,13 @@ class DataQueryService
                 continue;
             }
 
-                $formattedValue = $this->findFormatValue(
-                    $parameter['type'],
-                    $rawValue,
-                    false
-                );
+                $isDecimal = in_array(strtolower((string) $parameter['type']), self::DECIMAL_TYPES, true);
+                // Contains-search on a decimal field takes partial input ("12.") as text.
+                $formattedValue = $isDecimal && str_contains($operator, 'LIKE') && is_scalar($rawValue)
+                    ? (string) $rawValue
+                    : $this->findFormatValue($parameter['type'], $rawValue, false);
 
-                $filterClause = $this->buildFilterClause($field, $operator, $formattedValue);
+                $filterClause = $this->buildFilterClause($field, $operator, $formattedValue, $isDecimal);
                 $query .= $filterClause;
                 $queryCount .= $filterClause;
                 $appliedFilters[] = [
@@ -542,7 +544,10 @@ class DataQueryService
                 }
 
                 return ($matches[3] ?? '') !== ''
-                    ? $this->bindValue($this->resolveCustomPlaceholderValue($matches[3], $request, $definitions))
+                    ? $this->numericPlaceholder(
+                        $this->bindValue($this->resolveCustomPlaceholderValue($matches[3], $request, $definitions)),
+                        in_array($definitions[$matches[3]]['type'] ?? null, self::DECIMAL_TYPES, true)
+                    )
                     : $this->bindValue($this->resolveRoutePlaceholderValue($matches[2], $request));
             },
             $query
@@ -1101,18 +1106,30 @@ class DataQueryService
      * @param mixed $value
      * @return string
      */
-    protected function buildFilterClause(string $field, string $operator, mixed $value): string
+    protected function buildFilterClause(string $field, string $operator, mixed $value, bool $numeric = false): string
     {
         $column = $this->sanitizeIdentifier($field);
         $driver = $this->databaseDriverResolver->resolve($this->executionConnectionName);
         $operator = $driver->normalizeLikeOperator($this->normalizeFilterOperator($operator));
 
         return match ($operator) {
-            '=', '!=', '>', '<', '>=', '<=' => ' AND ' . $column . ' ' . $operator . ' ' . $this->bindValue($value),
+            '=', '!=', '>', '<', '>=', '<=' => ' AND ' . $column . ' ' . $operator . ' ' . $this->numericPlaceholder($this->bindValue($value), $numeric),
             'LIKE', 'NOT LIKE', 'ILIKE', 'NOT ILIKE' => ' AND ' . $column . ' ' . $operator . ' '
                 . $this->bindValue('%' . $this->escapeLike((string) $value) . '%') . " ESCAPE '!'",
-            default => ' AND ' . $column . ' = ' . $this->bindValue($value),
+            default => ' AND ' . $column . ' = ' . $this->numericPlaceholder($this->bindValue($value), $numeric),
         };
+    }
+
+    /**
+     * PostgreSQL types an untyped string parameter after the column, so "5.0" against an integer
+     * column fails (22P02); an explicit numeric cast compares integer and numeric columns by value.
+     * MySQL already compares a numeric string by value.
+     */
+    protected function numericPlaceholder(string $placeholder, bool $numeric): string
+    {
+        return $numeric && DB::connection($this->executionConnectionName)->getDriverName() === 'pgsql'
+            ? 'CAST(' . $placeholder . ' AS numeric)'
+            : $placeholder;
     }
 
     /** Treat %, _ (and the escape char) in user input literally; pairs with ESCAPE '!'. */
@@ -1181,7 +1198,8 @@ class DataQueryService
             case 'float':
             case 'numeric':
             case 'decimal':
-                $paramValue = $this->plainDecimal($paramValue);
+                // Empty optional values stay 0, as the old float cast gave.
+                $paramValue = $paramValue === null || $paramValue === '' ? '0' : $this->plainDecimal($paramValue);
                 break;
             case 'date':
                 if (!strtotime((string) $paramValue)) {

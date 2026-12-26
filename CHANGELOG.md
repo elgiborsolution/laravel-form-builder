@@ -7,6 +7,8 @@ All notable changes to this project are documented here. Format follows
 
 ### Fixed
 - Data source filters and custom SQL parameters of type `float` / `numeric` / `decimal` are no longer cast to float before binding (which bound e.g. `1.2345678901235E+14` and missed rows such as `123456789012345.67`). The value must be a plain decimal (optional leading `-`, digits, optional fraction; no exponent, NaN/INF or separators) and is bound as an exact string; other input returns 422. `integer` filters still cast to int.
+- On PostgreSQL, decimal filter and custom SQL parameters are bound as `CAST(? AS numeric)` so they compare by value with integer columns too (`qty = '5.0'` matches 5, `'5.5'` matches nothing instead of failing with 22P02). MySQL already compares numeric strings by value.
+- `LIKE`/contains filters on `float`/`numeric`/`decimal` parameters take the raw text (e.g. partial input `12.`) without number validation. Empty optional custom parameters still bind `0`.
 
 ### Added
 - CI runs the decimal filter tests on PostgreSQL 16 and MySQL 8 (`DB_CONNECTION=pgsql|mysql` in the test suite).
