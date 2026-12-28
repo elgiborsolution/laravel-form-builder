@@ -275,9 +275,21 @@ php artisan authentication:sync-permissions \
 | `FormBuilder.DataPickers.View/Create/Edit/Delete` | `data-picker` resource (index+show / store / update / destroy) | Manage data pickers |
 | `FormBuilder.Hooks.Create` | builder saves that generate hook/listener classes | Write hook PHP files (also needs `allow_hook_generation`) |
 
-Runtime routes need authentication only (plus each config's middlewares, where you can add
-`can:...`): `GET data-source/{id}[/query|/{path}]`, generated API Builder endpoints,
-`upload/{endpoint}`, `{endpoint}/import[/test|/stage|/template|/temporary/{uuid}]`.
+Runtime routes need authentication (plus each config's middlewares, where you can add `can:...`):
+`GET data-source/{id}[/query|/{path}]`, generated API Builder endpoints, `upload/{endpoint}`,
+`{endpoint}/import[/test|/stage|/template|/temporary/{uuid}]`. Generated API Builder endpoints
+additionally enforce the config's own permission, described next.
+
+A generated API Builder endpoint whose config has a `permission` (stored in `api_permissions`) also
+requires that ability (`Gate::allows`, after the config's own middlewares, before any hook or query):
+otherwise 403, or 401 without a user. The permission is read on every request (one indexed lookup),
+so changes apply immediately. Configs without a permission are unchanged. `{id}` paths use the
+permission of the config for that method; `{id}/restore` uses the POST config's permission. Internal
+calls relayed by `table-builder/custom-api/*` go through the same check.
+
+Use a 3-segment `Module.Resource.Action` name (e.g. `Sales.Customers.Create`). With
+`elgibor-solution/laravel-authentication`, its `Gate::before` only grants valid 3-segment names, so a
+string like `post.create` denies every user unless the app defines a Gate for it.
 
 ## Events
 
