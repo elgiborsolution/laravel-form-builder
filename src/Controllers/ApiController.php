@@ -4,6 +4,7 @@ namespace ESolution\DataSources\Controllers;
 use ESolution\DataSources\Http\Responds;
 use ESolution\DataSources\Support\SafeError;
 use ESolution\DataSources\Models\ApiConfig;
+use ESolution\DataSources\Models\ApiPermission;
 use ESolution\DataSources\Contracts\BeforeExecuteHookInterface;
 use ESolution\DataSources\Exceptions\ApiHookException;
 use ESolution\DataSources\Exceptions\InvalidRuntimeVariableException;
@@ -24,6 +25,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Pipeline\Pipeline;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\DatabasePresenceVerifier;
@@ -135,6 +137,11 @@ class ApiController extends Controller
                     $request,
                     $apiConfigs,
                     function (Request $request) use ($apiConfigs, $id, $action) {
+                        // After the config's own middlewares (they may authenticate), before any hook or query.
+                        if ($deniedResponse = $this->authorizeApiConfigPermission($request, $apiConfigs)) {
+                            return $deniedResponse;
+                        }
+
                         $response = $this->dispatchResolvedRequest($request, $apiConfigs, $id, $action);
                         $this->dispatchAfterHitApiEvent($apiConfigs, $request, $response, $id);
 
@@ -150,6 +157,31 @@ class ApiController extends Controller
         } finally {
             $this->runtimeValidationConnectionName = $previousValidationConnection;
         }
+  }
+
+  /**
+   * Enforce the permission stored on the API config (api_permissions); configs without one are unchanged.
+   */
+  protected function authorizeApiConfigPermission(Request $request, ApiConfig $apiConfig): ?JsonResponse
+  {
+      $record = $apiConfig->getRelationValue('permission');
+      $permission = $record instanceof ApiPermission ? trim((string) $record->getAttribute('permission_string')) : '';
+
+      if ($permission === '') {
+          return null;
+      }
+
+      $user = $request->user();
+
+      if ($user === null) {
+          return Responds::json(['status' => 401, 'error' => 'Unauthenticated.', 'message' => 'Unauthenticated.'], 401);
+      }
+
+      if (Gate::forUser($user)->allows($permission)) {
+          return null;
+      }
+
+      return Responds::json(['status' => 403, 'error' => 'API Builder access denied', 'message' => 'This action is unauthorized.'], 403);
   }
 
   protected function resolveRequestDatabaseScope(Request $request): string

@@ -279,6 +279,11 @@ Runtime routes need authentication only (plus each config's middlewares, where y
 `can:...`): `GET data-source/{id}[/query|/{path}]`, generated API Builder endpoints,
 `upload/{endpoint}`, `{endpoint}/import[/test|/stage|/template|/temporary/{uuid}]`.
 
+A generated API Builder endpoint whose config has a `permission` (stored in `api_permissions`) also
+requires that ability (`Gate::allows`, after the config's own middlewares, before any hook or query):
+otherwise 403, or 401 without a user. Configs without a permission are unchanged. This also covers
+internal calls relayed by `table-builder/custom-api/*`, which go through the same dispatcher.
+
 ## Events
 
 `ESolution\DataSources\Events\AfterRunnerApiBuiderEvent` (also aliased as

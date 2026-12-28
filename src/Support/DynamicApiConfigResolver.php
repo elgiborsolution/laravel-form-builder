@@ -86,7 +86,7 @@ class DynamicApiConfigResolver
         $matches = [];
 
         ApiConfig::query()
-            ->with(['parentTable', 'childTables'])
+            ->with(['parentTable', 'childTables', 'permission'])
             ->where('enabled', true)
             ->where('method', $method)
             ->get()
@@ -165,7 +165,7 @@ class DynamicApiConfigResolver
             self::cacheKey($endpoint, $method),
             now()->addSeconds((int) config('datasources.cache.dynamic_api_ttl', 60)),
             static fn (): ?ApiConfig => ApiConfig::query()
-                ->with(['parentTable', 'childTables'])
+                ->with(['parentTable', 'childTables', 'permission'])
                 ->where('enabled', true)
                 ->where('endpoint', $endpoint)
                 ->where('method', $method)

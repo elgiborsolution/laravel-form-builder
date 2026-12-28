@@ -1,5 +1,11 @@
 # Upgrade guide
 
+## From 3.0.0 to 3.0.1
+
+API Builder configs that have a `permission` now require it at runtime. Before upgrading, make sure the
+users who call those endpoints hold the ability (e.g. `authentication:sync-permissions <ability>` and a
+role grant), or clear the permission on configs that should stay open to any authenticated user.
+
 ## From 2.x to 3.0
 
 Requires elgibor-solution/laravel-support ^1.1 (installed with the package), PHP ^8.3, Laravel 12 or 13.
