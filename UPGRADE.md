@@ -6,6 +6,13 @@ API Builder configs that have a `permission` now require it at runtime. Before u
 users who call those endpoints hold the ability (e.g. `authentication:sync-permissions <ability>` and a
 role grant), or clear the permission on configs that should stay open to any authenticated user.
 
+Use 3-segment `Module.Resource.Action` names. With `elgibor-solution/laravel-authentication`, other
+formats (such as `post.create`) are granted to nobody unless the app defines its own Gate for them:
+rename those permissions or define the Gate before upgrading.
+
+Run `php artisan migrate`: 3.0.1 adds an index on `api_permissions.api_config_id` where the database
+does not already have one (PostgreSQL, SQLite).
+
 ## From 2.x to 3.0
 
 Requires elgibor-solution/laravel-support ^1.1 (installed with the package), PHP ^8.3, Laravel 12 or 13.

@@ -164,8 +164,10 @@ class ApiController extends Controller
    */
   protected function authorizeApiConfigPermission(Request $request, ApiConfig $apiConfig): ?JsonResponse
   {
-      $record = $apiConfig->getRelationValue('permission');
-      $permission = $record instanceof ApiPermission ? trim((string) $record->getAttribute('permission_string')) : '';
+      // Read fresh (indexed), like database_scope: the cached config may predate a permission change.
+      $permission = trim((string) ApiPermission::query()
+          ->where('api_config_id', $apiConfig->getKey())
+          ->value('permission_string'));
 
       if ($permission === '') {
           return null;

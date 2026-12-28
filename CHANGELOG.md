@@ -10,6 +10,9 @@ All notable changes to this project are documented here. Format follows
   needs that ability, checked after the config's own middlewares and before any hook or query (403, or
   401 without a user). Configs without a permission behave as before. Applies to every way the config
   is reached (exact path, `{id}` and `{id}/restore` paths, internal `table-builder/custom-api/*` relays).
+- The permission is read on every request, so changes apply immediately. New migration: index on
+  `api_permissions.api_config_id` (added only where missing). See [UPGRADE.md](UPGRADE.md#from-300-to-301)
+  for permission name format.
 
 ## [3.0.0] - 2026-12-26
 

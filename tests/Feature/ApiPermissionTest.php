@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Orchestra\Testbench\Attributes\DefineEnvironment;
 
 /**
  * The permission stored on an API Builder config is enforced on every runtime entry point.
@@ -173,27 +174,74 @@ class ApiPermissionTest extends TestCase
     public function test_internal_custom_api_relay_is_denied(): void
     {
         $this->makeApi('POST', 'Sales.Customers.Create');
+        $relay = fn (string $name) => $this->postJson('/api/table-builder/custom-api/execute', [
+            'api_config' => ['type' => 'internal', 'method' => 'POST', 'url' => '/api/customers', 'body_params' => [['key' => 'name', 'value' => $name]]],
+            'raw_response' => true,
+        ]);
 
         // The table builder relays internal calls through the HTTP kernel, so they hit the same check.
-        $this->actAs(['FormBuilder.Tables.Run'])->postJson('/api/table-builder/custom-api/execute', [
-            'api_config' => ['type' => 'internal', 'method' => 'POST', 'url' => '/api/customers', 'body_params' => [['key' => 'name', 'value' => 'Budi']]],
-            'raw_response' => true,
-        ])->assertStatus(422);
-
+        $this->actAs(['FormBuilder.Tables.Run']);
+        $relay('Budi')->assertStatus(422);
         $this->assertSame(0, DB::table('customers')->where('name', 'Budi')->count());
         $this->assertSame(0, RecordingHook::$calls);
+
+        // Positive control: the same relay works for a user holding the ability.
+        $this->actAs(['FormBuilder.Tables.Run', 'Sales.Customers.Create']);
+        $relay('Citra')->assertOk();
+        $this->assertSame(1, DB::table('customers')->where('name', 'Citra')->count());
+        $this->assertSame(1, RecordingHook::$calls);
     }
 
-    public function test_permission_change_takes_effect_on_the_next_request(): void
+    public function test_added_permission_applies_without_a_cache_clear(): void
     {
         $config = $this->makeApi('POST', null);
         $this->actAs()->postJson('/api/customers', ['name' => 'Budi'])->assertSuccessful();
 
-        // Writers go through the API builder, which forgets the cached config.
+        // One indexed lookup per request (MySQL via the foreign key, others via the 3.0.1 migration).
+        $this->assertTrue(Schema::hasIndex('api_permissions', ['api_config_id']));
+
+        // Direct DB edit, config still cached: the permission is read fresh on every request.
         $config->permission()->create(['permission_string' => 'Sales.Customers.Create']);
-        app(\ESolution\DataSources\Support\DynamicApiConfigResolver::class)->forget('customers', 'POST');
 
         $this->postJson('/api/customers', ['name' => 'Citra'])->assertStatus(403);
+        $this->assertSame(0, DB::table('customers')->where('name', 'Citra')->count());
+    }
+
+    public function test_removed_permission_opens_access_again(): void
+    {
+        $config = $this->makeApi('POST', 'Sales.Customers.Create');
+        $this->actAs()->postJson('/api/customers', ['name' => 'Budi'])->assertStatus(403);
+
+        $config->permission()->delete();
+
+        $this->postJson('/api/customers', ['name' => 'Budi'])->assertSuccessful();
+        $this->assertSame(1, DB::table('customers')->where('name', 'Budi')->count());
+    }
+
+    public function test_template_endpoint_is_denied(): void
+    {
+        $this->makeApi('POST', 'Sales.Customers.Create', 'regions/{region}/customers');
+
+        $this->actAs()->postJson('/api/regions/7/customers', ['name' => 'Budi'])->assertStatus(403);
+        $this->assertSame(0, DB::table('customers')->where('name', 'Budi')->count());
+        $this->assertSame(0, RecordingHook::$calls);
+    }
+
+    protected function withoutDynamicAuth($app): void
+    {
+        $app['config']->set('datasources.routes.dynamic.middleware', ['api']);
+    }
+
+    #[DefineEnvironment('withoutDynamicAuth')]
+    public function test_guest_gets_401_when_the_dynamic_routes_have_no_auth(): void
+    {
+        $this->makeApi('POST', 'Sales.Customers.Create');
+
+        $this->postJson('/api/customers', ['name' => 'Budi'])
+            ->assertStatus(401)
+            ->assertJsonPath('message', 'Unauthenticated.');
+        $this->assertSame(0, DB::table('customers')->where('name', 'Budi')->count());
+        $this->assertSame(0, RecordingHook::$calls);
     }
 }
 
